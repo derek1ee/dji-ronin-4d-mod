@@ -1,0 +1,116 @@
+{
+  "scheme": "merkle-sha256-ds-v1",
+  "commitment": "open-gate",
+  "tree": "separate: holds none of the v1 or v2 leaves",
+  "hash_function": "SHA-256",
+  "domain_separation": "leaf=0x00+preimage, node=0x01+left+right",
+  "created": "2026-12-03T05:42:51Z",
+  "description": "DJI Ronin 4D X9-6K open gate (6K 3:2) - cryptographic commitment",
+  "v1_merkle_root": "061fa578e8e2bfac92a9d0df697ef57f109da4fdbf1d2ee4f6ef43bd19d563a1",
+  "v2_merkle_root": "edffe141ca38e6aa7576f86f11e1e34f0d8b941f0c3fc0a4c2fac84225b92573",
+  "leaf_count": 16,
+  "merkle_root": "808e143bfb88f91034b4001183a3c306b77a109b0e5a49705d6f6c0f39ecbb76",
+  "leaf_construction": "SHA-256(0x00 + json.dumps({\"i\":index,\"l\":label,\"s\":secret,\"n\":nonce}, separators=(',',':'), sort_keys=True, ensure_ascii=True).encode('utf-8'))",
+  "public_leaves": [
+    {
+      "index": 0,
+      "label": "firmware",
+      "secret": "DJI Ronin 4D firmware 01.05.1802, Android build eagle2_hg330_native-userdebug 9 PD1A.180720.031 17995 test-keys",
+      "nonce": "e78495da1fcc70920755fd7e9f92ecf6",
+      "leaf_hash": "44659f2ca405a687bbd8eca11a3bd4947c14b913d0e00d22ca86fe42877ea07c",
+      "merkle_proof": [
+        {
+          "hash": "44af678df511e1313375c82c5e242096d8a0901021b452e41c3cef030dc7bee7",
+          "side": "right"
+        },
+        {
+          "hash": "d28ada2d1521f071c952e7113e8589658edb6e435b22acd626b7d9912b85a5c4",
+          "side": "right"
+        },
+        {
+          "hash": "c2a97d28d0d139a98d533adcd7e44e9a78bd59cd485b14938d2de256d48b482b",
+          "side": "right"
+        },
+        {
+          "hash": "bf3a03d50a963aa0ae0f077caeffc69e75b8caef29e5730773916ea86ddda695",
+          "side": "right"
+        }
+      ]
+    },
+    {
+      "index": 1,
+      "label": "camera",
+      "secret": "X9-6K camera (IMX410 sensor); camera component 10.02.02.37",
+      "nonce": "3b320c878c7d4ab542494cf1e17738b8",
+      "leaf_hash": "44af678df511e1313375c82c5e242096d8a0901021b452e41c3cef030dc7bee7",
+      "merkle_proof": [
+        {
+          "hash": "44659f2ca405a687bbd8eca11a3bd4947c14b913d0e00d22ca86fe42877ea07c",
+          "side": "left"
+        },
+        {
+          "hash": "d28ada2d1521f071c952e7113e8589658edb6e435b22acd626b7d9912b85a5c4",
+          "side": "right"
+        },
+        {
+          "hash": "c2a97d28d0d139a98d533adcd7e44e9a78bd59cd485b14938d2de256d48b482b",
+          "side": "right"
+        },
+        {
+          "hash": "bf3a03d50a963aa0ae0f077caeffc69e75b8caef29e5730773916ea86ddda695",
+          "side": "right"
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "label": "prior_commitments",
+      "secret": "v1 merkle_root 061fa578e8e2bfac92a9d0df697ef57f109da4fdbf1d2ee4f6ef43bd19d563a1; v2 merkle_root edffe141ca38e6aa7576f86f11e1e34f0d8b941f0c3fc0a4c2fac84225b92573; this tree is separate and holds none of their leaves",
+      "nonce": "655825726ba4bbc884224927f199e52a",
+      "leaf_hash": "bd5f0671844b1497fd121dabe47dae1fcdb2b65727ed1b12f7a9568cfdd18917",
+      "merkle_proof": [
+        {
+          "hash": "5b8809b270b710a5872013b784cb8dbdad6594ad61d8a5df43381b3ad86529bc",
+          "side": "right"
+        },
+        {
+          "hash": "7e21118f2ba4ee0ea75db670df3f3364345cda74ab41d67e8e709e8436a9b29a",
+          "side": "left"
+        },
+        {
+          "hash": "c2a97d28d0d139a98d533adcd7e44e9a78bd59cd485b14938d2de256d48b482b",
+          "side": "right"
+        },
+        {
+          "hash": "bf3a03d50a963aa0ae0f077caeffc69e75b8caef29e5730773916ea86ddda695",
+          "side": "right"
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "label": "claim",
+      "secret": "Open gate (6008x4016, 3:2) on the X9-6K, chosen from the camera's own image-area menu: recorded as ProRes RAW at 24.00 and 23.976 fps, played back on the camera, with LiDAR autofocus",
+      "nonce": "a9f450bdf3846d87b178c438a2fb2a3c",
+      "leaf_hash": "5b8809b270b710a5872013b784cb8dbdad6594ad61d8a5df43381b3ad86529bc",
+      "merkle_proof": [
+        {
+          "hash": "bd5f0671844b1497fd121dabe47dae1fcdb2b65727ed1b12f7a9568cfdd18917",
+          "side": "left"
+        },
+        {
+          "hash": "7e21118f2ba4ee0ea75db670df3f3364345cda74ab41d67e8e709e8436a9b29a",
+          "side": "left"
+        },
+        {
+          "hash": "c2a97d28d0d139a98d533adcd7e44e9a78bd59cd485b14938d2de256d48b482b",
+          "side": "right"
+        },
+        {
+          "hash": "bf3a03d50a963aa0ae0f077caeffc69e75b8caef29e5730773916ea86ddda695",
+          "side": "right"
+        }
+      ]
+    }
+  ]
+}
