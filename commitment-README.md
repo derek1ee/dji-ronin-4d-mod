@@ -2,6 +2,16 @@
 
 I have a working method to record ProRes 422HQ, 4444XQ, and RAW on standard CFexpress Type B cards on the DJI Ronin 4D X9-6K, without DJI PROSSD.
 
+## v2 revealed (2026-12-02)
+
+The v2 method is now public. `commitment_v2-only-sealed.json` reveals the 6 v2 leaves (14–19). The v1 leaves stay sealed.
+
+```bash
+python3 verify_commitment.py commitment_v2-only-sealed.json
+```
+
+The root must be the v2 root below. The scripts that apply this method are on the [`mods`](https://github.com/derek1ee/dji-ronin-4d-mod/tree/mods) branch.
+
 ## v2 — Second method discovered (2026-11-19)
 
 A second, simpler method was found that requires no binary patching.

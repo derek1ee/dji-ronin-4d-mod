@@ -1,0 +1,188 @@
+{
+  "scheme": "merkle-sha256-ds-v1",
+  "version": 2,
+  "hash_function": "SHA-256",
+  "domain_separation": "leaf=0x00+preimage, node=0x01+left+right",
+  "created": "2026-11-19T20:30:33Z",
+  "description": "v2 config-method reveal (leaves 14-19 only; v1 leaves 0-13 remain sealed)",
+  "v1_merkle_root": "061fa578e8e2bfac92a9d0df697ef57f109da4fdbf1d2ee4f6ef43bd19d563a1",
+  "leaf_count": 20,
+  "merkle_root": "edffe141ca38e6aa7576f86f11e1e34f0d8b941f0c3fc0a4c2fac84225b92573",
+  "leaf_construction": "SHA-256(0x00 + json.dumps({\"i\":index,\"l\":label,\"s\":secret,\"n\":nonce}, separators=(',',':'), sort_keys=True, ensure_ascii=True).encode('utf-8'))",
+  "revealed_leaves": [
+    {
+      "index": 14,
+      "label": "config_file_path",
+      "secret": "/system/etc/plugins.conf",
+      "nonce": "d2d2cb8e0db647e46a99236152951e408b515cf5dcace1b20d29ea8a252ed046",
+      "leaf_hash": "4c91f6c9df38458301632bef9d9c289f39cada87b18e69f7481b85819b8fe393",
+      "merkle_proof": [
+        {
+          "hash": "a1194d6f5b58d2fbf330aea8f32c6c982f04c93197035ca122352b3bf1562af9",
+          "side": "right"
+        },
+        {
+          "hash": "cf200d36e8f271e79497342d7c4ad370cc467f268b14c0bf47691909ea4888bf",
+          "side": "left"
+        },
+        {
+          "hash": "5cfabee17a5db8dab15f9abae2f056ebeb359bce3d5e381178044d3627573f9d",
+          "side": "left"
+        },
+        {
+          "hash": "56eef886408a787fd4bced2528ee4ee8213ad1a76ab861db6e2f192cd46a3f2c",
+          "side": "left"
+        },
+        {
+          "hash": "5b58bcd46e8e62c2637c7109e98ab398758a82d2e6c48ce9f12e4ac40a00d319",
+          "side": "right"
+        }
+      ]
+    },
+    {
+      "index": 15,
+      "label": "config_parameter",
+      "secret": "security_verify_enable=1->0",
+      "nonce": "bd047ed62afc38fa556e506a43b16ac0d5ccd0dc25f3a3884ec805009dc20676",
+      "leaf_hash": "a1194d6f5b58d2fbf330aea8f32c6c982f04c93197035ca122352b3bf1562af9",
+      "merkle_proof": [
+        {
+          "hash": "4c91f6c9df38458301632bef9d9c289f39cada87b18e69f7481b85819b8fe393",
+          "side": "left"
+        },
+        {
+          "hash": "cf200d36e8f271e79497342d7c4ad370cc467f268b14c0bf47691909ea4888bf",
+          "side": "left"
+        },
+        {
+          "hash": "5cfabee17a5db8dab15f9abae2f056ebeb359bce3d5e381178044d3627573f9d",
+          "side": "left"
+        },
+        {
+          "hash": "56eef886408a787fd4bced2528ee4ee8213ad1a76ab861db6e2f192cd46a3f2c",
+          "side": "left"
+        },
+        {
+          "hash": "5b58bcd46e8e62c2637c7109e98ab398758a82d2e6c48ce9f12e4ac40a00d319",
+          "side": "right"
+        }
+      ]
+    },
+    {
+      "index": 16,
+      "label": "config_mechanism",
+      "secret": "global security_verify_enable flag gates per-entry cfcard:1 check|atoi(0)->0->disabled|F253",
+      "nonce": "b58cdb1c58eb1569d628696942215cb2e5008b4d1fa529f6a60a0739467847a1",
+      "leaf_hash": "e449b2b4b7a3da7898e2f8af28a8db99d0231b7edd16d1bfc43ce1e2cca07fa5",
+      "merkle_proof": [
+        {
+          "hash": "52e6620d7e002bb1ba2b998b9c2214e0c469e8e419dfc3401f683150af42d22d",
+          "side": "right"
+        },
+        {
+          "hash": "b19a2ce92dba024278f3e827138170e8e99c8375ff3df1553cdf016b9bc6a2ce",
+          "side": "right"
+        },
+        {
+          "hash": "43aa1415f39f86c0f586635061d2422197748650ac46491e8d096ddcd887a04e",
+          "side": "right"
+        },
+        {
+          "hash": "2a47491b5c2617b83d87d46823cd68dfa52274ca0193c78fb5d6d8767eab09f1",
+          "side": "right"
+        },
+        {
+          "hash": "963a355c8c46f4b4cc668db1b41b6e93a442d63e683434f3f6ebdcacfdebbe20",
+          "side": "left"
+        }
+      ]
+    },
+    {
+      "index": 17,
+      "label": "config_procedure",
+      "secret": "sed 's/security_verify_enable=1/security_verify_enable=0/' via ADB after RCAM prep + TetherKit bridge",
+      "nonce": "ed462b77cd2113a92f714830ffe86fbed596335f1db4240fff63ea6cdd2d9b0f",
+      "leaf_hash": "52e6620d7e002bb1ba2b998b9c2214e0c469e8e419dfc3401f683150af42d22d",
+      "merkle_proof": [
+        {
+          "hash": "e449b2b4b7a3da7898e2f8af28a8db99d0231b7edd16d1bfc43ce1e2cca07fa5",
+          "side": "left"
+        },
+        {
+          "hash": "b19a2ce92dba024278f3e827138170e8e99c8375ff3df1553cdf016b9bc6a2ce",
+          "side": "right"
+        },
+        {
+          "hash": "43aa1415f39f86c0f586635061d2422197748650ac46491e8d096ddcd887a04e",
+          "side": "right"
+        },
+        {
+          "hash": "2a47491b5c2617b83d87d46823cd68dfa52274ca0193c78fb5d6d8767eab09f1",
+          "side": "right"
+        },
+        {
+          "hash": "963a355c8c46f4b4cc668db1b41b6e93a442d63e683434f3f6ebdcacfdebbe20",
+          "side": "left"
+        }
+      ]
+    },
+    {
+      "index": 18,
+      "label": "config_verified_date",
+      "secret": "2026-11-19|live test: binary restored to stock then config-only change applied|ProRes RAW recording confirmed",
+      "nonce": "fb118c6127459312f506331375f1c172ecc9d2d0b74a0d9a803a6c7e33a59595",
+      "leaf_hash": "0440ca791d26ef8eaff7ca07515441c958550d41158c696e214b538e1b1f82f9",
+      "merkle_proof": [
+        {
+          "hash": "f1eb8e85f7341bd65b2c3c1d5948893e672a370ca398927594ae2e4e80ef936b",
+          "side": "right"
+        },
+        {
+          "hash": "dc6b70c0c9645bdff8a06d62f686b2b8637c2b7fbaf263c875c04c4bfce02e9b",
+          "side": "left"
+        },
+        {
+          "hash": "43aa1415f39f86c0f586635061d2422197748650ac46491e8d096ddcd887a04e",
+          "side": "right"
+        },
+        {
+          "hash": "2a47491b5c2617b83d87d46823cd68dfa52274ca0193c78fb5d6d8767eab09f1",
+          "side": "right"
+        },
+        {
+          "hash": "963a355c8c46f4b4cc668db1b41b6e93a442d63e683434f3f6ebdcacfdebbe20",
+          "side": "left"
+        }
+      ]
+    },
+    {
+      "index": 19,
+      "label": "config_advantage",
+      "secret": "text config change vs binary patch|no library corruption risk|single character change|persists across reboots",
+      "nonce": "b21d4ab78881c310e30ba34c9aed20b38a5d424afe265342c95097a188c1b993",
+      "leaf_hash": "f1eb8e85f7341bd65b2c3c1d5948893e672a370ca398927594ae2e4e80ef936b",
+      "merkle_proof": [
+        {
+          "hash": "0440ca791d26ef8eaff7ca07515441c958550d41158c696e214b538e1b1f82f9",
+          "side": "left"
+        },
+        {
+          "hash": "dc6b70c0c9645bdff8a06d62f686b2b8637c2b7fbaf263c875c04c4bfce02e9b",
+          "side": "left"
+        },
+        {
+          "hash": "43aa1415f39f86c0f586635061d2422197748650ac46491e8d096ddcd887a04e",
+          "side": "right"
+        },
+        {
+          "hash": "2a47491b5c2617b83d87d46823cd68dfa52274ca0193c78fb5d6d8767eab09f1",
+          "side": "right"
+        },
+        {
+          "hash": "963a355c8c46f4b4cc668db1b41b6e93a442d63e683434f3f6ebdcacfdebbe20",
+          "side": "left"
+        }
+      ]
+    }
+  ]
+}
