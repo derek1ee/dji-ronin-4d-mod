@@ -20,7 +20,7 @@ ots verify commitment_og.json.ots
 ```
 
 - Open-gate root: `808e143bfb88f91034b4001183a3c306b77a109b0e5a49705d6f6c0f39ecbb76`
-- Timestamp: `commitment_og.json.ots`, stamped 2026-12-02; Bitcoin attestation pending.
+- Timestamp: `commitment_og.json.ots`, stamped 2026-12-02, with a Bitcoin block attestation.
 - The v1 and v2 roots are in public leaf 2 and in the fields `v1_merkle_root` and `v2_merkle_root`.
 
 The public leaves:
@@ -81,7 +81,7 @@ python3 verify_commitment.py commitment.json
 - Leaf encoding: canonical JSON, SHA-256 with 0x00 domain prefix
 - Node encoding: SHA-256 with 0x01 domain prefix
 - Each sealed leaf has a 256-bit random nonce (public leaves: 128-bit)
-- v1 and v2 are timestamped with OpenTimestamps (Bitcoin block attestation); open gate is stamped, Bitcoin attestation pending
+- v1, v2 and open gate are timestamped with OpenTimestamps (Bitcoin block attestation)
 
 No dependencies beyond Python 3 stdlib.
 
