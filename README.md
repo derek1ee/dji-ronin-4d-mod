@@ -1,6 +1,11 @@
-# DJI Ronin 4D: record ProRes to a CFexpress card
+# DJI Ronin 4D: CFexpress recording and open gate
 
-These scripts change one setting in the software of a DJI Ronin 4D camera. After the change, the camera records ProRes RAW, ProRes 4444 XQ and ProRes 422 HQ to a standard CFexpress Type B card. Without the change, the camera records ProRes RAW, ProRes 4444 XQ and the high ProRes 422 HQ modes only to a DJI PROSSD.
+These scripts change the software of a DJI Ronin 4D camera. They contain two mods:
+
+- **CFexpress recording.** The camera records ProRes RAW, ProRes 4444 XQ and ProRes 422 HQ to a standard CFexpress Type B card. Without this mod, the camera records ProRes RAW, ProRes 4444 XQ and the high ProRes 422 HQ modes only to a DJI PROSSD.
+- **Open gate (experimental).** You can select Open Gate in the image-area menu of the camera. The camera then records ProRes RAW at 6008x4016 (3:2). X9-6K head only.
+
+You can install the two mods separately. To record open gate to a CFexpress card, you need both mods.
 
 You run the scripts on a Mac. The Mac connects to the camera with a USB-C cable.
 
@@ -10,6 +15,7 @@ You run the scripts on a Mac. The Mac connects to the camera with a USB-C cable.
 > - This project is not from DJI. DJI did not make, approve or endorse this project, and DJI does not support it.
 > - This project is for educational purposes only.
 > - You use the scripts at your own risk. The scripts change files in the camera software. A change to the camera software can make the camera stop working. It can also void your warranty.
+> - The open-gate mod is experimental. It changes more files than the CFexpress mod, and the tests used only one camera.
 > - The scripts are provided "as is", without a warranty of any kind, express or implied.
 > - The authors are not liable for any damage or loss that comes from the use of the scripts. This includes damage to your camera, your computer or your data.
 > - You are responsible for obeying the laws and agreements that apply to you and to your camera.
@@ -23,8 +29,9 @@ You run the scripts on a Mac. The Mac connects to the camera with a USB-C cable.
 - [What you need](#what-you-need)
 - [Get the scripts](#get-the-scripts)
 - [Step 1: Check your Mac](#step-1-check-your-mac)
-- [Step 2: Apply the mod](#step-2-apply-the-mod)
-- [Remove the mod](#remove-the-mod)
+- [Step 2: Apply the CFexpress mod](#step-2-apply-the-cfexpress-mod)
+- [Remove the CFexpress mod](#remove-the-cfexpress-mod)
+- [Open gate](#open-gate)
 - [If a script fails](#if-a-script-fails)
 - [Full rollback to stock](#full-rollback-to-stock)
 - [Report a problem or a test result](#report-a-problem-or-a-test-result)
@@ -36,11 +43,12 @@ You run the scripts on a Mac. The Mac connects to the camera with a USB-C cable.
 
 | Script | What it does |
 |---|---|
-| `scripts/apply_config_mod.py` | Applies the mod. It changes `security_verify_enable=1` to `security_verify_enable=0` in the camera file `/system/etc/plugins.conf`. |
-| `scripts/restore_config_mod.py` | Removes the mod. It changes the value back to `1`, which gives the original DJI file again. |
 | `scripts/prepare_camera.py --check-mac` | Checks your Mac. It does not need the camera. |
+| `scripts/apply_config_mod.py` | Applies the CFexpress mod. It changes `security_verify_enable=1` to `security_verify_enable=0` in the camera file `/system/etc/plugins.conf`. |
+| `scripts/restore_config_mod.py` | Removes the CFexpress mod. It changes the value back to `1`, which gives the original DJI file again. |
+| `scripts/open_gate.py` | Shows the open-gate status, installs open gate and removes open gate. It runs the other open-gate scripts in `scripts/` one after the other. See [Open gate](#open-gate). |
 
-The apply script and the restore script do these steps:
+The apply script and the restore script of the CFexpress mod do these steps:
 
 1. They start a USB network connection and a debug connection to the camera. The debug connection stays until you power-cycle the camera.
 2. They check the camera firmware and the file `plugins.conf`. They change the file only if it is exactly the DJI file or exactly the modded file. A SHA-256 checksum identifies each file. The only exception is the option `--replace-with-stock` (see [Options](#options)).
@@ -55,12 +63,12 @@ The change stays when you power-cycle the camera. You do not run the script agai
 
 | Item | Supported | Tested |
 |---|---|---|
-| Camera | DJI Ronin 4D | X9-6K head. The X9-8K head is not tested. |
+| Camera | DJI Ronin 4D. Open gate: X9-6K head only. | X9-6K head, one camera. The X9-8K head is not tested. |
 | Camera firmware | 01.05.1802 only | 01.05.1802 |
 | Computer | Mac with macOS 13.3 or later | macOS 27.0 on Apple silicon. Intel Macs are not tested. |
 | Python | Python 3 | Python 3.15 from Homebrew. With the Python 3.9 from Apple, the Mac check runs, but nobody tested it with a camera. |
 
-The apply script stops on all other firmware versions. It does not change `plugins.conf` or the system partition. Windows and Linux are not supported.
+On all other firmware versions, `apply_config_mod.py` and `open_gate.py install` stop before they change a file on the system partition. Windows and Linux are not supported.
 
 ## What you need
 
@@ -122,7 +130,7 @@ python3 scripts/prepare_camera.py --check-mac --install
 
 When your Mac is ready, the check shows `This Mac has everything the scripts need.`
 
-## Step 2: Apply the mod
+## Step 2: Apply the CFexpress mod
 
 1. Start the camera. Wait until the live view shows.
 2. Make sure that the camera does not record or play back a clip.
@@ -146,9 +154,9 @@ A run takes less than 2 minutes. During the run, the live view disappears for so
 
 To test the mod, select ProRes RAW, record a short clip to the CFexpress card, and play it back. After the mod, the camera shows the CFexpress card as "PROSSD". This is normal.
 
-## Remove the mod
+## Remove the CFexpress mod
 
-Do steps 1 to 4 of [Step 2](#step-2-apply-the-mod). Then run this command:
+Do steps 1 to 4 of [Step 2](#step-2-apply-the-cfexpress-mod). Then run this command:
 
 ```bash
 sudo $(which python3) scripts/restore_config_mod.py
@@ -160,14 +168,138 @@ sudo $(which python3) scripts/restore_config_mod.py
 
 The restore does not remove the VOFF marker. To remove it, see [Full rollback to stock](#full-rollback-to-stock).
 
+## Open gate
+
+> [!IMPORTANT]
+> Open gate is experimental. The tests used one camera with the X9-6K head. Read all of this section before you install open gate.
+
+Open gate adds **Open Gate** to the image-area menu on the touchscreen, above Full Frame and Super 35. In Open Gate, the camera records ProRes RAW HQ at 6008x4016 (3:2), at 24.00 or 23.976 fps.
+
+The mod has four parts. `open_gate.py` installs them in this sequence:
+
+| Part | What it changes | Result |
+|---|---|---|
+| Sensor modes | `/system/etc/imx410_hg330.conf`. The script moves the two open-gate sensor modes of DJI into the list that the camera uses. | The camera can record open gate. |
+| Touchscreen | `/system/bin/dji_gui_lcd`, the program of the touchscreen | Open Gate shows in the image-area menu. Open-gate clips show the label "6K(3:2)". |
+| Playback fix | Three files of the camera service | Open-gate clips play back on the camera. |
+| Autofocus fix | One file of the camera service and two lines of `imx410_hg330.conf` | LiDAR autofocus operates in Open Gate. |
+
+Before each change, the scripts check the files. They refuse a file that they do not know. They keep a copy of each DJI file in `/data` on the camera and on your Mac.
+
+To record open gate to a CFexpress card, you also need the [CFexpress mod](#step-2-apply-the-cfexpress-mod). You can install the two mods in either sequence. Without the CFexpress mod, the camera records ProRes RAW only to a DJI PROSSD. Nobody tested open gate on a PROSSD.
+
+### Install open gate
+
+1. Do steps 1 to 4 of [Step 2](#step-2-apply-the-cfexpress-mod).
+2. Run this command:
+
+   ```bash
+   sudo $(which python3) scripts/open_gate.py install --experimental
+   ```
+
+3. Read the result:
+   - `POWER-CYCLE THE CAMERA NOW` (exit code `10`): power-cycle the camera, wait for the live view, and do step 2 again. The script continues from the state of the camera.
+   - `OPEN GATE INSTALLED`: the script installed open gate. Do the checks in [Before the next power cycle](#before-the-next-power-cycle).
+   - `OPEN GATE ALREADY INSTALLED - nothing was changed`: open gate was already on the camera.
+   - Any other result: see [If a script fails](#if-a-script-fails).
+
+The number of runs depends on the camera:
+
+- A camera with the CFexpress mod: 2 runs and 1 power cycle.
+- A camera with no mod: 3 runs and 2 power cycles. In the first run, the script asks before it writes the VOFF marker. Type `y` to continue. For the VOFF marker, see [Step 2](#step-2-apply-the-cfexpress-mod).
+
+**Stay at the camera during the last run.** The script restarts the touchscreen and the camera service. Then it asks you questions about the camera:
+
+1. `Is the live picture showing, as it normally does?` Look at the touchscreen. The script asks this question two times.
+2. `Is the live picture showing in Open Gate?` Before you answer, set the image area to Open Gate on the camera. If the camera is already in Open Gate, select Full Frame, then Open Gate again.
+
+Type `y` and Enter for yes. Each question waits 3 minutes. If you answer no or do not answer, the script removes the files of that part again and stops with exit code `1`. The parts that the script installed before stay installed. Run the install command again to continue, or [remove open gate](#remove-open-gate).
+
+To see the state of the camera, run this command. It does not change the system partition:
+
+```bash
+sudo $(which python3) scripts/open_gate.py status
+```
+
+The last lines show each part, and `Next:` shows what to do.
+
+### Before the next power cycle
+
+After the install, the next start is the first start with the new touchscreen program and with SELinux in enforcing mode. In this mode, the camera does all of its security checks. Before you power-cycle the camera, check these items:
+
+1. The touchscreen operates. Open Gate is the first row in the image-area menu.
+2. A Full Frame clip plays. An open-gate clip plays as a 3:2 picture.
+3. Autofocus operates in Open Gate and in Full Frame.
+
+If one item fails, do not power-cycle the camera. Set the image area to Full Frame and [remove open gate](#remove-open-gate).
+
+### Use open gate
+
+1. Open the image-area menu and select **Open Gate**. The camera shows a message with the changes. Accept the message.
+2. The camera changes the codec to ProRes RAW. Select 24.00 or 23.976 fps.
+3. Record.
+
+The camera starts in the last image area that you used, also in Open Gate.
+
+### Remove open gate
+
+1. Do steps 1 to 4 of [Step 2](#step-2-apply-the-cfexpress-mod).
+2. Set the image area to Full Frame or Super 35. Do not record or play back a clip.
+3. Run this command:
+
+   ```bash
+   sudo $(which python3) scripts/open_gate.py restore
+   ```
+
+4. The script asks if the camera is in Full Frame or Super 35. Type `y` and Enter.
+5. The script removes the four parts. It restarts the touchscreen and the camera service.
+6. When the script shows `OPEN GATE REMOVED - POWER-CYCLE THE CAMERA NOW`, power-cycle the camera.
+
+The restore does not remove the CFexpress mod, the VOFF marker or the copies of the DJI files in `/data`.
+
+### If the touchscreen does not operate after a power cycle
+
+Keep the camera on and connected. Run this command. It asks no questions:
+
+```bash
+sudo $(which python3) scripts/restore_gui_open_gate.py
+```
+
+The script installs the DJI touchscreen program again. Then run these three commands to remove the other parts, and power-cycle the camera:
+
+```bash
+sudo $(which python3) scripts/restore_open_gate_af.py
+sudo $(which python3) scripts/restore_open_gate_playback.py
+sudo $(which python3) scripts/cst_open_gate.py --restore
+```
+
+If the camera is in Open Gate, do not change the image area, the codec or the frame rate before these commands. The DJI touchscreen program can stop in Open Gate. After the power cycle, the camera is expected to use a supported image area. Nobody tested this.
+
+Then [report the problem](#report-a-problem-or-a-test-result).
+
+### Limits of open gate
+
+- **Codec:** ProRes RAW only. When you select Open Gate, the camera changes the codec to ProRes RAW. If your camera has no ProRes RAW licence, the camera is expected to refuse Open Gate. Nobody tested this. When you leave Open Gate, the camera does not set the previous codec again.
+- **Frame rate:** 24.00 and 23.976 fps only. From a higher frame rate, the camera changes to 24.00. S&Q operates with sensor rates from 1 to 24 fps. The camera refuses higher frame rates in Open Gate with a DJI message.
+- **Clips:** 6008x4016, ProRes RAW HQ.
+- **Playback:** the camera shows the full 3:2 picture with black bars on the left and right, on the touchscreen and on HDMI. Nobody tested remote playback.
+- **Autofocus:** LiDAR autofocus, AMF and tap to focus operate in Open Gate. Tap to focus operates only in the area that the LiDAR sees. With a 17 mm lens, this is approximately the middle 57% x 61% of the picture. This is the same in Full Frame. In AF mode, the focus-distance indicator does not change. This is the same without the mod.
+- **Menus:** in Open Gate, the aspect-ratio item is gray, and the resolution shows "6K/3:2". The captions "Open Gate" and "36x24mm" are in English in all languages.
+- **X9-8K head:** the install refuses the X9-8K head. If you install open gate and then attach an X9-8K head, the Open Gate row is expected to show. The camera is expected to refuse the selection. Nobody tested this.
+
+If you install only some parts, use `--without-playback` or `--without-af` (see [Options](#options)):
+
+- Without the playback fix, the camera service restarts when you open an open-gate clip on the camera.
+- Without the autofocus fix, LiDAR autofocus does not operate in Open Gate. When the camera starts in Open Gate, it can show the message "VIO data value on Z-Axis exceeds limits".
+
 ## If a script fails
 
 > [!CAUTION]
-> If the script shows `Do NOT power-cycle`, do not stop the camera. Keep the cable connected. Run the command that the script shows. Then [report the problem](#report-a-problem-or-a-test-result).
+> If a script tells you not to power-cycle (for example `Do NOT power-cycle`), do not stop the camera. Keep the cable connected. Run the command that the script shows. Then [report the problem](#report-a-problem-or-a-test-result). Do this for all exit codes.
 
 Each script gives an exit code when it stops. To see the exit code, run `echo $?` immediately after the script.
 
-### Exit codes
+### Exit codes of the CFexpress scripts
 
 | Exit code | Meaning | What to do |
 |---|---|---|
@@ -176,6 +308,17 @@ Each script gives an exit code when it stops. To see the exit code, run `echo $?
 | `3` | The script could not make sure that `plugins.conf` is correct. | Do not power-cycle the camera. Run `restore_config_mod.py`. Then report the problem. |
 
 `prepare_camera.py` can also stop with exit code `10`. This means that it wrote the VOFF marker. Power-cycle the camera.
+
+### Exit codes of open_gate.py
+
+| Exit code | Meaning | What to do |
+|---|---|---|
+| `0` | The install, the restore or the status completed. | After an install, do the checks in [Before the next power cycle](#before-the-next-power-cycle). After a restore, power-cycle the camera. |
+| `1` | The script refused, or a part failed. All files on the camera are complete DJI files or complete modded files. | Read the last lines of the output and the line `Next:`. Remove the cause and run the command again, or [remove open gate](#remove-open-gate). |
+| `2` | The command has an error, or `--experimental` is missing. | Fix the command. |
+| `3` | A part is in an unknown state. | Do not power-cycle the camera. Do the step that `Next:` shows. Then report the problem. |
+| `10` | The camera must restart. | Power-cycle the camera. Then run the same command again. |
+| `130` | You stopped the script. The part that was in progress went back to its previous state. | Run `open_gate.py status`. |
 
 ### Problems and solutions
 
@@ -186,21 +329,26 @@ Each script gives an exit code when it stops. To see the exit code, run `echo $?
 | `No new feth interface appeared after 15s` | An old TetherKit process is still active. | Run `sudo pkill tetherkit-cli`. Run the script again. |
 | `Could not connect ADB` | The camera did not accept the command connection. | Power-cycle the camera. Run the script again. If the problem continues, report it. |
 | `SELinux is Enforcing` | The debug connection did not complete. | Power-cycle the camera. Run the script again. |
-| `this camera runs firmware build …` | The camera has a different firmware version. | The mod is not available for this firmware. The script changed nothing. |
+| `this camera runs firmware build …` or `this firmware build is not the one open gate was made for` | The camera has a different firmware version. | The mods are not available for this firmware. The script changed nothing. |
 | `plugins.conf has changes this script does not know` | Somebody changed the file by hand or with an older script. | Run `restore_config_mod.py --replace-with-stock`. Then run the apply script again. |
 | `the camera service did not pass the check` | The camera service did not start correctly with the changed file. | The apply script wrote the original file back (exit code `1`). Report the problem. |
 | `Backup failed. Aborting` | The `/data` partition on the camera is full, or the connection stopped. | Run the script again. If the problem continues, report it. |
+| `the X9-8K head is mounted` | Open gate is for the X9-6K head only. | Nothing changed. |
+| `the mounted sensor head could not be confirmed as the X9-6K` | The script could not identify the head. | Make sure that the X9-6K head is attached and that the live view shows. Then add `--assume-6k-head` to the install command. |
 
 ## Full rollback to stock
 
-`restore_config_mod.py` writes the original DJI `plugins.conf` back. Some changes stay after the restore:
+1. If open gate is installed, [remove open gate](#remove-open-gate).
+2. Run `restore_config_mod.py` (see [Remove the CFexpress mod](#remove-the-cfexpress-mod)).
+
+Some changes stay after the restores:
 
 - **The VOFF marker.** No script removes it. To remove it, use DJI Assistant:
   1. Install a different firmware version.
   2. Install firmware 01.05.1802 again.
 
   This rewrites the system partition. A new installation of the same firmware version does not remove the marker.
-- **Files in the camera's `/data` partition.** These are copies of `plugins.conf` (`/data/plugins.conf.bak`, `.bak.meta`, `.bak.stale` and `.found`) and the setting `persist.adb.tcp.port=5555`. They do not change how the camera operates. A firmware installation does not remove them.
+- **Files in the camera's `/data` partition.** These are copies of the DJI files and the setting `persist.adb.tcp.port=5555`. The copies end in `.bak`, `.stock`, `.before_af`, `.meta`, `.stale` or `.found`. See [What the scripts change](#what-the-scripts-change). They do not change how the camera operates. A firmware installation does not remove them.
 - **Files on your Mac.** Remove these items:
   - `~/Library/Application Support/ronin4d-mod/`
   - `~/.local/bin/tetherkit-cli` and `~/.local/bin/tetherkit-cli.build-info`
@@ -210,7 +358,7 @@ Each script gives an exit code when it stops. To see the exit code, run `echo $?
 
 ## Report a problem or a test result
 
-Each run writes a log file to the folder `logs/` in this project. The script shows the log file name at the start and at the end of the run.
+Each run writes a log file to the folder `logs/` in this project. The script shows the log file name at the start and at the end of the run. `open_gate.py` writes one log, and each script that it runs writes one more log.
 
 **Read the log before you send it.** The log contains:
 
@@ -229,7 +377,7 @@ Send this data:
 2. The camera head (X9-6K or X9-8K) and the firmware version.
 3. The macOS version and the Mac model.
 4. The commands that you ran, and the exit code of each run.
-5. What the camera showed. For a test result, include the format, resolution and frame rate that you recorded.
+5. What the camera showed. For a test result, include the image area, format, resolution and frame rate that you recorded.
 
 To send the data, open an issue on the GitHub page of this project.
 
@@ -237,20 +385,24 @@ To send the data, open an issue on the GitHub page of this project.
 
 ### On the camera
 
-| Change | How long it stays |
-|---|---|
-| One line in `/system/etc/plugins.conf` | Until you run the restore script |
-| The VOFF marker on the system partition (4 bytes) | Until a firmware installation that changes the version |
-| Copies of `plugins.conf` in `/data` | No script removes them. A firmware installation does not remove them. |
-| The setting `persist.adb.tcp.port=5555` in `/data`. It has no effect. | No script removes it. A firmware installation does not remove it. |
-| SELinux in permissive mode, and an `adb` command connection with root access over the USB network | Until you power-cycle the camera |
+| Change | Script | How long it stays |
+|---|---|---|
+| One line in `/system/etc/plugins.conf` | CFexpress mod | Until you run `restore_config_mod.py` |
+| `/system/etc/imx410_hg330.conf` (sensor modes, and two lines for the autofocus fix) | Open gate | Until you remove open gate |
+| `/system/bin/dji_gui_lcd` (the touchscreen program) | Open gate | Until you remove open gate |
+| Three files for the playback fix and one file for the autofocus fix, in `/system` | Open gate | Until you remove open gate |
+| The VOFF marker on the system partition (4 bytes) | Both mods | Until a firmware installation that changes the version |
+| Copies of the DJI files in `/data`. The largest is the touchscreen program (35 MB). | Both mods | No script removes them. A firmware installation does not remove them. |
+| The small file `/data/open_gate_modes_moved.boot_id`. With this file, the script knows if you power-cycled the camera after the sensor-mode step. | Open gate | Until you run `open_gate.py restore` |
+| The setting `persist.adb.tcp.port=5555` in `/data`. It has no effect. | All scripts | No script removes it. A firmware installation does not remove it. |
+| SELinux in permissive mode, and an `adb` command connection with root access over the USB network | All scripts | Until you power-cycle the camera |
 
 ### On your Mac
 
 | Change | Where |
 |---|---|
 | Log files | `logs/` in this project |
-| A copy of the DJI `plugins.conf` | `~/Library/Application Support/ronin4d-mod/backups/` |
+| Copies of the DJI files that the scripts change (approximately 40 MB with open gate) | `~/Library/Application Support/ronin4d-mod/backups/` |
 | pyserial | `~/Library/Application Support/ronin4d-mod/pydeps/` |
 | TetherKit | `~/.local/bin/tetherkit-cli` and `~/.local/bin/tetherkit-cli.build-info` |
 | `adb`, `cmake` and `libusb`, if the scripts installed them | Homebrew |
@@ -262,11 +414,15 @@ The copies on your Mac are only for you. Do not publish them.
 
 | Option | Scripts | What it does |
 |---|---|---|
-| `--port /dev/cu.usbmodemXXXX` | Apply, restore, prepare | Uses this serial port. Without this option, the script finds the port. To see the ports, run `ls /dev/cu.usbmodem*`. |
-| `--verbose` | Apply, restore, prepare | Shows more data in the output and in the log |
-| `--tetherkit-bin PATH` | Apply, restore, prepare | Uses the TetherKit program at this path |
-| `--manual` | Apply, restore | Does not start the USB network connection. You start TetherKit and `adb` yourself in another Terminal window. |
-| `--replace-with-stock` | Restore | Replaces a `plugins.conf` that has unknown changes with the original DJI file. The script uses only a copy whose SHA-256 checksum is the checksum of the DJI file. The copy comes from the camera or from your Mac. Firmware 01.05.1802 only. |
+| `--port /dev/cu.usbmodemXXXX` | All | Uses this serial port. Without this option, the script finds the port. To see the ports, run `ls /dev/cu.usbmodem*`. |
+| `--verbose` | All | Shows more data in the output and in the log |
+| `--tetherkit-bin PATH` | All, but not `cst_open_gate.py` | Uses the TetherKit program at this path |
+| `--manual` | Apply and restore of the CFexpress mod | Does not start the USB network connection. You start TetherKit and `adb` yourself in another Terminal window. |
+| `--replace-with-stock` | `restore_config_mod.py` | Replaces a `plugins.conf` that has unknown changes with the original DJI file. The script uses only a copy whose SHA-256 checksum is the checksum of the DJI file. The copy comes from the camera or from your Mac. Firmware 01.05.1802 only. |
+| `--experimental` | `open_gate.py install` | Necessary. With this option, you agree that open gate is experimental. |
+| `--without-playback` | `open_gate.py install` | Does not install the playback fix |
+| `--without-af` | `open_gate.py install` | Does not install the autofocus fix |
+| `--assume-6k-head` | `open_gate.py install` | Continues when the script cannot identify the head. It has no effect when the script identifies an X9-8K head. |
 
 ## License
 

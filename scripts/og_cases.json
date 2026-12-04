@@ -1,0 +1,48 @@
+{
+  "camera_info": [
+    { "camera_id": 0, "camera_name": "DEFAULT_CAM", "bind_duss_proxy": "duss_proxy", "host_id": 0 }
+  ],
+  "sequences": {
+    "og_proresraw_hq_6K_3x2_p24": [
+      { "SetModeProfile": { "mode_profile": "VIDEO_NORMAL" } },
+      { "SetProVideoFormat": {
+          "resolution": "RESOLUTION_3X2_6K",
+          "sensor_fps":  { "numerator": 24000, "denominator": 1000 },
+          "project_fps": { "numerator": 24000, "denominator": 1000 },
+          "fov": "FOV_WIDE",
+          "codec_type": "CODEC_TYPE_PRORESRAW",
+          "proresraw_profile": "PRORESRAW_HQ",
+          "v_quality": "QUALITY_NORMAL"
+      }}
+    ],
+    "og_prores_422hq_6K_3x2_p24": [
+      { "SetModeProfile": { "mode_profile": "VIDEO_NORMAL" } },
+      { "SetProVideoFormat": {
+          "resolution": "RESOLUTION_3X2_6K",
+          "sensor_fps":  { "numerator": 24000, "denominator": 1000 },
+          "project_fps": { "numerator": 24000, "denominator": 1000 },
+          "fov": "FOV_WIDE",
+          "codec_type": "CODEC_TYPE_PRORES",
+          "prores_profile": "PRORES_422HQ",
+          "v_quality": "QUALITY_NORMAL"
+      }}
+    ],
+    "og_record_proresraw_hq_6K_3x2_p24": [
+      { "SetModeProfile": { "mode_profile": "VIDEO_NORMAL" } },
+      { "SetProVideoFormat": {
+          "resolution": "RESOLUTION_3X2_6K",
+          "sensor_fps":  { "numerator": 24000, "denominator": 1000 },
+          "project_fps": { "numerator": 24000, "denominator": 1000 },
+          "fov": "FOV_WIDE",
+          "codec_type": "CODEC_TYPE_PRORESRAW",
+          "proresraw_profile": "PRORESRAW_HQ",
+          "v_quality": "QUALITY_NORMAL"
+      }},
+      { "Record": {
+          "sequences": [
+            { "Sleep": { "time_ms": 5000 } }
+          ]
+      }}
+    ]
+  }
+}
