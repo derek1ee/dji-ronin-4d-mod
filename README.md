@@ -37,6 +37,7 @@ You run the scripts on a Mac. The Mac connects to the camera with a USB-C cable.
 - [Open gate](#open-gate)
 - [If a script fails](#if-a-script-fails)
 - [Full rollback to stock](#full-rollback-to-stock)
+- [Collect diagnostics](#collect-diagnostics)
 - [Report a problem or a test result](#report-a-problem-or-a-test-result)
 - [What the scripts change](#what-the-scripts-change)
 - [Options](#options)
@@ -359,6 +360,41 @@ Some changes stay after the restores:
 
   You can also remove the Homebrew packages: `brew uninstall android-platform-tools cmake libusb`.
 
+## Collect diagnostics
+
+Use this command when a script stopped with an error, or when the camera did something that you did not expect.
+
+    sudo $(which python3) scripts/collect_diagnostics.py
+
+- **When:** run it as soon as possible, and before a power cycle. The camera's logs hold only the last minutes.
+- **After a power cycle:** the command is still useful. The camera's crash reports are expected to stay after a power cycle.
+- **On the camera:** the command changes no system file on the camera. It starts the same session as the other scripts and then only reads. For the changes of that session, see the two rows for all scripts in [What the scripts change](#what-the-scripts-change). The command asks no question about the camera.
+- **Firmware:** use the command only with firmware 01.05.1802, as the other scripts.
+
+It collects:
+
+- the camera's logs and its crash reports
+- the state of each mod (which files are DJI's and which are the mod's)
+- some settings: display desqueeze, video format, focus mode and the name of the lens profile
+- the camera's clock, the processes and the free space
+
+At the end, the command shows the path of one `.zip` file in the folder `logs/`. Send this file.
+
+> [!IMPORTANT]
+> The camera's logs contain serial numbers (camera, sensor and lens) and a key (`wifi_key`) that can be the camera's Wi-Fi key. They can contain network names. The script replaces the values that it finds with marks like `<removed:serial>` and `<removed:key>`. The `.zip` file also contains a copy of the script's usual log (`run_log.txt`). In this copy, the script replaces your Mac user name and the path of your home folder. The file `REMOVED_VALUES.txt` lists what kind of value it replaced and how many. The script cannot find every value. The name of the lens profile is a name that you typed, and it stays. Read the files before you send them. Send them privately, not on a public issue.
+
+The script also writes its usual log, `logs/collect_diagnostics_<date>_<time>.log`. The script does not show this name. This log is the same kind of log as the log of each other script (see [Report a problem or a test result](#report-a-problem-or-a-test-result)). It does not contain the camera's own logs. Do not send it in place of the `.zip` file.
+
+Exit codes:
+
+| Code | Meaning |
+|---|---|
+| `0` | The `.zip` file was written. If some items show `FAILED`, send the file as it is. The list in `CONTENTS.txt` shows what is absent. |
+| `1` | The script could not connect to the camera, or could not save the files |
+| `130` | You stopped the script. The files that it had read are saved. |
+
+Option: `--perf-trace` also copies the camera's two newest trace files (up to 32 MB). These files are binary. The script cannot remove serial numbers from them. Use this option only when you are asked to.
+
 ## Report a problem or a test result
 
 Each run writes a log file to the folder `logs/` in this project. The script shows the log file name at the start and at the end of the run. `open_gate.py` writes one log, and each script that it runs writes one more log.
@@ -372,17 +408,21 @@ Each run writes a log file to the folder `logs/` in this project. The script sho
 - the output of the commands on the camera
 - if the command connection failed: network data from your Mac, which includes the hardware (MAC) address of the camera's USB network connection
 
-The log does not contain the serial number of the camera. The scripts do not read it. You can replace your user name in the log before you send it.
+The log does not contain the serial number of the camera. You can replace your user name in the log before you send it.
+
+`collect_diagnostics.py` is different. It reads the camera's own logs. These logs contain serial numbers (camera, sensor and lens) and a key that can be the camera's Wi-Fi key. The script replaces the values that it finds, and saves the result in a `.zip` file. It cannot find every value. See [Collect diagnostics](#collect-diagnostics). The usual log of that script is the same kind of log as the log of each other script.
 
 Send this data:
 
-1. The log file of each run.
+1. The log file of each run. If the camera or a script did something that you did not expect, also the `.zip` file from [Collect diagnostics](#collect-diagnostics). Do not attach the `.zip` file to an issue.
 2. The camera head (X9-6K or X9-8K) and the firmware version.
 3. The macOS version and the Mac model.
 4. The commands that you ran, and the exit code of each run.
 5. What the camera showed. For a test result, include the image area, format, resolution and frame rate that you recorded.
 
 To send the data, open an issue on the GitHub page of this project.
+
+Do not attach the `.zip` file of `collect_diagnostics.py` to an issue: an issue is public. Write in the issue that you have the file, and ask how to send it.
 
 ## What the scripts change
 
@@ -405,6 +445,7 @@ To send the data, open an issue on the GitHub page of this project.
 | Change | Where |
 |---|---|
 | Log files | `logs/` in this project |
+| Diagnostics folders and `.zip` files, when you run `collect_diagnostics.py` | `logs/` in this project |
 | Copies of the DJI files that the scripts change (approximately 40 MB with open gate) | `~/Library/Application Support/ronin4d-mod/backups/` |
 | pyserial | `~/Library/Application Support/ronin4d-mod/pydeps/` |
 | TetherKit | `~/.local/bin/tetherkit-cli` and `~/.local/bin/tetherkit-cli.build-info` |
@@ -426,6 +467,7 @@ The copies on your Mac are only for you. Do not publish them.
 | `--without-playback` | `open_gate.py install` | Does not install the playback fix |
 | `--without-af` | `open_gate.py install` | Does not install the autofocus fix |
 | `--assume-6k-head` | `open_gate.py install` | Continues when the script cannot identify the head. It has no effect when the script identifies an X9-8K head. |
+| `--perf-trace` | `collect_diagnostics.py` | Also copies the camera's two newest trace files. The script cannot remove serial numbers from them. Use it only when you are asked to. |
 
 ## License
 
