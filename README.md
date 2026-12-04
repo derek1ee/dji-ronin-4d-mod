@@ -1,5 +1,8 @@
 # DJI Ronin 4D: CFexpress recording and open gate
 
+> [!IMPORTANT]
+> **Known issue:** turn off display desqueeze before you install open gate. See [issue #1](https://github.com/derek1ee/dji-ronin-4d-mod/issues/1).
+
 These scripts change the software of a DJI Ronin 4D camera. They contain two mods:
 
 - **CFexpress recording.** The camera records ProRes RAW, ProRes 4444 XQ and ProRes 422 HQ to a standard CFexpress Type B card. Without this mod, the camera records ProRes RAW, ProRes 4444 XQ and the high ProRes 422 HQ modes only to a DJI PROSSD.
