@@ -1,0 +1,316 @@
+{
+  "scheme": "merkle-sha256-ds-v1",
+  "commitment": "open-gate",
+  "tree": "separate: holds none of the v1 or v2 leaves",
+  "hash_function": "SHA-256",
+  "domain_separation": "leaf=0x00+preimage, node=0x01+left+right",
+  "created": "2026-12-03T05:42:51Z",
+  "description": "Open-gate reveal: the 12 sealed leaves (4-15); the public leaves 0-3 are in commitment_og.json",
+  "v1_merkle_root": "061fa578e8e2bfac92a9d0df697ef57f109da4fdbf1d2ee4f6ef43bd19d563a1",
+  "v2_merkle_root": "edffe141ca38e6aa7576f86f11e1e34f0d8b941f0c3fc0a4c2fac84225b92573",
+  "leaf_count": 16,
+  "merkle_root": "808e143bfb88f91034b4001183a3c306b77a109b0e5a49705d6f6c0f39ecbb76",
+  "leaf_construction": "SHA-256(0x00 + json.dumps({\"i\":index,\"l\":label,\"s\":secret,\"n\":nonce}, separators=(',',':'), sort_keys=True, ensure_ascii=True).encode('utf-8'))",
+  "revealed_leaves": [
+    {
+      "index": 4,
+      "label": "og_sensor_modes",
+      "secret": "File /system/etc/imx410_hg330.conf. DJI ships two open-gate sensor modes, video_6008x4016_2400_wide_raw and video_6008x4016_2400_wide_10bit_yuv422, as the last two entries of other_id, a list the camera service does not use; it accepts only modes in video_id. Move both to the end of video_id and change nothing else",
+      "nonce": "965777852325c732123b4681faa4f31afc9b76ae1e420fc33f486a411514a793",
+      "leaf_hash": "e39a2ab5e67cc90bad9f909440f031a2e0a9c229c30bd195e90bc07431262052",
+      "merkle_proof": [
+        {
+          "hash": "c7cf53152531588194a87e1b9bb5b8f6f982c28d10f85fd28525c5984e0724c2",
+          "side": "right"
+        },
+        {
+          "hash": "16dcf6e83c10c15860f5376512cc5df47670dab058ea1821adb8fff251c6afa6",
+          "side": "right"
+        },
+        {
+          "hash": "219eaf01af6c20ab20b54f378229efc73e42a7b060d9899ef0f941ac5fa4f03b",
+          "side": "left"
+        },
+        {
+          "hash": "bf3a03d50a963aa0ae0f077caeffc69e75b8caef29e5730773916ea86ddda695",
+          "side": "right"
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "label": "og_conf_sha256",
+      "secret": "/system/etc/imx410_hg330.conf SHA-256: stock 0358762b39ec10c8439b22690f9eeb6b17e8a1fea7bff5495796f4ca4f70c8eb; modes moved 73eb3b03677a93060991e90a75f97235e6b1cf6c09f73a67d53a10c45a49ee6d; modes moved and AF lines set 7189aac3a018cd0d3302348ffd4e0be489919a55e35236fbf82ccf661d67bec9",
+      "nonce": "f7d3063a3a2a0efd36ad43f8f8f966f65f87a3bdc7a6a59e43dbed3a062ecad9",
+      "leaf_hash": "c7cf53152531588194a87e1b9bb5b8f6f982c28d10f85fd28525c5984e0724c2",
+      "merkle_proof": [
+        {
+          "hash": "e39a2ab5e67cc90bad9f909440f031a2e0a9c229c30bd195e90bc07431262052",
+          "side": "left"
+        },
+        {
+          "hash": "16dcf6e83c10c15860f5376512cc5df47670dab058ea1821adb8fff251c6afa6",
+          "side": "right"
+        },
+        {
+          "hash": "219eaf01af6c20ab20b54f378229efc73e42a7b060d9899ef0f941ac5fa4f03b",
+          "side": "left"
+        },
+        {
+          "hash": "bf3a03d50a963aa0ae0f077caeffc69e75b8caef29e5730773916ea86ddda695",
+          "side": "right"
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "label": "og_gui_format",
+      "secret": "File /system/bin/dji_gui_lcd. BlocModelRecFmtCfg410__Init builds format entry 94 (image area 1, resolution 56, 24 fps, ProRes RAW) but never enables it. A branch at 0x207744 goes to a cave at 0x20FA100 that enables it and posts RegisterToSensor (0x20BB88). Resolution 56 joins the 6K group in the three GetResType copies (0x1DD378, 0x2C2550, 0x2F2570). The executable segment is extended over the caves",
+      "nonce": "2ee3ddbda6caffcb55f231e0c85f323b1c63707d78e7756c2a1c9388e04aef8c",
+      "leaf_hash": "2456e9320d9495caf58865d7207aecf921068c2c996b65ba7e4bf6fdc2d62229",
+      "merkle_proof": [
+        {
+          "hash": "79e941e41abd63d99189312a183e4a68b9561e087948bba7b890835a704f9383",
+          "side": "right"
+        },
+        {
+          "hash": "9132c43b5926de5323f9b847cf73cec4c7537767c19aa108cc600e234074685e",
+          "side": "left"
+        },
+        {
+          "hash": "219eaf01af6c20ab20b54f378229efc73e42a7b060d9899ef0f941ac5fa4f03b",
+          "side": "left"
+        },
+        {
+          "hash": "bf3a03d50a963aa0ae0f077caeffc69e75b8caef29e5730773916ea86ddda695",
+          "side": "right"
+        }
+      ]
+    },
+    {
+      "index": 7,
+      "label": "og_gui_menus",
+      "secret": "dji_gui_lcd menus. A cave entered at 0x40CB04 (end of MetaDataMetadataClass__Init) and 28 changed words in that constructor (12 list lengths, 16 for the row order) add the image area Open Gate (value 1; rows Open Gate, Full Frame, Super 35), the label 6K/3:2 for resolution 56, and DJI's unused preview img_frame_opengate with 36x24mm. 56 is added to the resolution priority list (0x1DAED8) and the aspect-ratio lock mask (0x2F22F8). The call at 0x1DDA64 in SelectBestWithFov goes to a cave at 0x20FA400 that picks ProRes RAW (1100) when it is licensed. 0x3E965C in LcdPlaybackUtils_GetSizeStr goes to a cave at 0x20FA460 that labels 6008x4016 clips 6K(3:2)",
+      "nonce": "851ab738bdcacbcf2b41b1f92a13edddf3a0caf4072eae06bc4f672bb8fdc674",
+      "leaf_hash": "79e941e41abd63d99189312a183e4a68b9561e087948bba7b890835a704f9383",
+      "merkle_proof": [
+        {
+          "hash": "2456e9320d9495caf58865d7207aecf921068c2c996b65ba7e4bf6fdc2d62229",
+          "side": "left"
+        },
+        {
+          "hash": "9132c43b5926de5323f9b847cf73cec4c7537767c19aa108cc600e234074685e",
+          "side": "left"
+        },
+        {
+          "hash": "219eaf01af6c20ab20b54f378229efc73e42a7b060d9899ef0f941ac5fa4f03b",
+          "side": "left"
+        },
+        {
+          "hash": "bf3a03d50a963aa0ae0f077caeffc69e75b8caef29e5730773916ea86ddda695",
+          "side": "right"
+        }
+      ]
+    },
+    {
+      "index": 8,
+      "label": "og_gui_sha256",
+      "secret": "/system/bin/dji_gui_lcd SHA-256: stock cfa86df734e3fd80e51592f255c5dc8e9521f09a02c3cf7d8153856b4c6f2bc3; patched 601d31b9fa5db7622faaec8bd125b173d2428820874a4b3875edf32dccdd4199 (patch set g6-open-gate-ui, 157 four-byte words)",
+      "nonce": "f8f8e6567726d251f26f98e46c3f613b6a19ee6a2faf8bb17cf7ce42fcda14bb",
+      "leaf_hash": "3216efa8bd21aa6149323918c9d42c4f334f98476c7257c6af229186476ce7b2",
+      "merkle_proof": [
+        {
+          "hash": "a5a7b38e5b53746ffb7a528d8f57132cd10ad6a3a0d5b546ab1402454840e3dd",
+          "side": "right"
+        },
+        {
+          "hash": "ca8913fb0970f08c1889d0dd5b8160b3b8fb4b2ad8cd434c36a656721c0a5c6b",
+          "side": "right"
+        },
+        {
+          "hash": "bd1e4e3ad971fb8fda851abbf136a5386da1c5622a92f87504117df2fe57d5b8",
+          "side": "right"
+        },
+        {
+          "hash": "193cc6e06210387bc9ae2400e709ed3c47187e49511c2680cba16318885e33ab",
+          "side": "left"
+        }
+      ]
+    },
+    {
+      "index": 9,
+      "label": "og_playback",
+      "secret": "On stock, opening a 6008x4016 RAW clip stops the camera service (assert at cs_pbdev.c:2287). libdcam_stream_group.so: stream_group_fps_gen has no rate for video_6008x4016_raw_playback; a 15-instruction cave at 0x1100, entered from 0x980, returns 2400 for that name at 24 fps or less. hg330_imx410_config.bin: add the topology TPLG_IMX410_VIDEO_RAW_6008x4016_2400_PLAYBACK, mode video9, DJI's unused geometry group 25: 72 inserted bytes (a list slot, a 16-byte table and the name), and 2,206 FlatBuffers offsets that span the insertion change by 72 and the list length by 1. libOmxVideoGdcPyramidGen.so: setoutPortsDef keeps 1920x1080 for a 3:2 input and crops it; an 18-instruction cave at 0xF400, entered from 0x6818, makes it 1616x1080. In both libraries the text segment size is raised over the cave",
+      "nonce": "2e7967ded7939226660d6fcbb8f1e31c90eee4cacf696044eedf4123751737c2",
+      "leaf_hash": "a5a7b38e5b53746ffb7a528d8f57132cd10ad6a3a0d5b546ab1402454840e3dd",
+      "merkle_proof": [
+        {
+          "hash": "3216efa8bd21aa6149323918c9d42c4f334f98476c7257c6af229186476ce7b2",
+          "side": "left"
+        },
+        {
+          "hash": "ca8913fb0970f08c1889d0dd5b8160b3b8fb4b2ad8cd434c36a656721c0a5c6b",
+          "side": "right"
+        },
+        {
+          "hash": "bd1e4e3ad971fb8fda851abbf136a5386da1c5622a92f87504117df2fe57d5b8",
+          "side": "right"
+        },
+        {
+          "hash": "193cc6e06210387bc9ae2400e709ed3c47187e49511c2680cba16318885e33ab",
+          "side": "left"
+        }
+      ]
+    },
+    {
+      "index": 10,
+      "label": "og_playback_sha256",
+      "secret": "SHA-256 stock -> new. /system/lib64/camera/plugins/stream_group/libdcam_stream_group.so 437804e831b607a18bd9769be7ff73f95c696cb3c14b9df64ada9cc22efc2fee -> ac74817c63627b23853fdaf743c920529a3740b61ef185d56c3046bccd5ee6b3; /system/etc/iq/hg330_imx410_config.bin eb56891715869cad529184efeba46b34cd9e750a3a67621428d1355617cd3b54 -> 1069d9aa4b92ca11e8134c6374009664f87ca332b4306e523dd88dfb07c58e42; /system/lib64/libOmxVideoGdcPyramidGen.so 867c345243f621e3c914dfa0af284a79f75c58b89c4d459bf358af3b7f7d6be1 -> 95949494fc5c80c53538dce66716d16b1e37329b177b43a20596ccc536e1f642",
+      "nonce": "78067f27d9e041d8ef0a803fd6e1c52a1177b7ec91d71a5d120c7d6c1fe9eeb5",
+      "leaf_hash": "dcaf706dad57d3cfc3beb88ee58ea8c113b8492eb34af554bf3f60fb7fd0e70f",
+      "merkle_proof": [
+        {
+          "hash": "8689a9071ca3d0e187086f502e8673442d4953dc9f8730a24119cc2ca09161c0",
+          "side": "right"
+        },
+        {
+          "hash": "ffbf216ce8220d21da5d499a2de250b1cbf6a9af4544e2f4ca9438ac9736dac7",
+          "side": "left"
+        },
+        {
+          "hash": "bd1e4e3ad971fb8fda851abbf136a5386da1c5622a92f87504117df2fe57d5b8",
+          "side": "right"
+        },
+        {
+          "hash": "193cc6e06210387bc9ae2400e709ed3c47187e49511c2680cba16318885e33ab",
+          "side": "left"
+        }
+      ]
+    },
+    {
+      "index": 11,
+      "label": "og_lidar_af",
+      "secret": "In open gate the vision frame sent to the LiDAR (ToF) module is 1280x854 and no depth comes back; every other mode sends at most 1280x720. Make it 1024x684 (3:2, width a multiple of 256) in two places that must agree: libdcam_cam_info_e2_hg330_native.so, topology records 0, 1, 32 and 33 (8 bytes at 0x966A0 + n*0x5E8 + 0x5C4), and the res line of [video_6008x4016_2400_wide_raw:vision] and [video_6008x4016_2400_wide_10bit_yuv422:vision] in imx410_hg330.conf",
+      "nonce": "6492424db91a59056d6108d01aec910cb4460653aa32275d445c366c3f6982bf",
+      "leaf_hash": "8689a9071ca3d0e187086f502e8673442d4953dc9f8730a24119cc2ca09161c0",
+      "merkle_proof": [
+        {
+          "hash": "dcaf706dad57d3cfc3beb88ee58ea8c113b8492eb34af554bf3f60fb7fd0e70f",
+          "side": "left"
+        },
+        {
+          "hash": "ffbf216ce8220d21da5d499a2de250b1cbf6a9af4544e2f4ca9438ac9736dac7",
+          "side": "left"
+        },
+        {
+          "hash": "bd1e4e3ad971fb8fda851abbf136a5386da1c5622a92f87504117df2fe57d5b8",
+          "side": "right"
+        },
+        {
+          "hash": "193cc6e06210387bc9ae2400e709ed3c47187e49511c2680cba16318885e33ab",
+          "side": "left"
+        }
+      ]
+    },
+    {
+      "index": 12,
+      "label": "og_lidar_af_sha256",
+      "secret": "/system/lib64/camera/plugins/hal/libdcam_cam_info_e2_hg330_native.so SHA-256: stock daf18f5675e1e9ec32d5dd59eb2e16850696ff50e43422fd12ca9f2ad278d5df; new ece9af71cf5bcd3ad91ab2e1e4307b6ede0f0c8a7a3bfae0b6a6426a3a1f43f0 (the conf: leaf 5)",
+      "nonce": "30e28b0b923e47eaee592105e82b3290137a572934f482f8fae486aabbfda3c7",
+      "leaf_hash": "b5d60fa0f3fc2d6c77a509e37ee90551d6866db4d44370a7084db6f43664f19e",
+      "merkle_proof": [
+        {
+          "hash": "80e1ae1cf63e25e8d9fb56c9b11f4300013327a54843f8b700fa4b188b73547f",
+          "side": "right"
+        },
+        {
+          "hash": "92289c66dbd112ff49464f1a91d9d401798f6c308e46eb5cc020c5e46474dbca",
+          "side": "right"
+        },
+        {
+          "hash": "40b11257bb4f9e61919eaa25c3641e5718803366c4d2ffcffd6ca4be52546d81",
+          "side": "left"
+        },
+        {
+          "hash": "193cc6e06210387bc9ae2400e709ed3c47187e49511c2680cba16318885e33ab",
+          "side": "left"
+        }
+      ]
+    },
+    {
+      "index": 13,
+      "label": "og_procedure",
+      "secret": "After the published prepare_camera.py and a power cycle, in order: 1 cst_open_gate.py (the modes), 2 apply_gui_open_gate.py --patch-set g6-open-gate-ui, 3 apply_open_gate_playback.py, 4 apply_open_gate_af.py; open_gate.py install runs them all. Every file is checked before it is changed (by SHA-256; the conf by layout and content), backed up to /data, written beside the original with its owner, mode and SELinux label, verified and renamed into place. Step 1 restarts nothing and asks for a power cycle, so that the daemon loads the new mode list. Steps 2 to 4 restart the GUI or the camera service and check it, with rollback on failure. Recording to CFexpress also needs the v2 config mod",
+      "nonce": "7f2c416e8c9428cadc38b93b0bc953631f7df635dfcacf83b9fe1ccf8f3c004f",
+      "leaf_hash": "80e1ae1cf63e25e8d9fb56c9b11f4300013327a54843f8b700fa4b188b73547f",
+      "merkle_proof": [
+        {
+          "hash": "b5d60fa0f3fc2d6c77a509e37ee90551d6866db4d44370a7084db6f43664f19e",
+          "side": "left"
+        },
+        {
+          "hash": "92289c66dbd112ff49464f1a91d9d401798f6c308e46eb5cc020c5e46474dbca",
+          "side": "right"
+        },
+        {
+          "hash": "40b11257bb4f9e61919eaa25c3641e5718803366c4d2ffcffd6ca4be52546d81",
+          "side": "left"
+        },
+        {
+          "hash": "193cc6e06210387bc9ae2400e709ed3c47187e49511c2680cba16318885e33ab",
+          "side": "left"
+        }
+      ]
+    },
+    {
+      "index": 14,
+      "label": "og_verified_1",
+      "secret": "2026-11-28, X9-6K, firmware 01.05.1802, modes moved. With GUI set g5 (g6 without the playback label): Open Gate chosen from the menu, from ProRes RAW, 422 HQ, 422 LT, 4444 XQ and H.264, and a cold boot with SELinux enforcing. Clips of that day: ProRes RAW HQ (aprh) 6008x4016 at 24/1 and 24000/1001, checked with ffprobe and their sample tables. A headless record with DJI's test tool dji_cst",
+      "nonce": "b240ea5c7e9950c2fc0652c85e9fb9c479e8613d7c6d8d74ea5a5f4adffe07a8",
+      "leaf_hash": "3df60cd3059b3e3f6fc4f317b14e9987f4b4ebeb04f62b05a4bfefa755d3cd3a",
+      "merkle_proof": [
+        {
+          "hash": "57b709392f2c921e05ea87b6d49ed563489a14e30b28cedc0d375a8f8605611d",
+          "side": "right"
+        },
+        {
+          "hash": "f83e92684310ac92eba4f73ec9de4a6d7485293ad3aa4a00feeb7c72a829a61f",
+          "side": "left"
+        },
+        {
+          "hash": "40b11257bb4f9e61919eaa25c3641e5718803366c4d2ffcffd6ca4be52546d81",
+          "side": "left"
+        },
+        {
+          "hash": "193cc6e06210387bc9ae2400e709ed3c47187e49511c2680cba16318885e33ab",
+          "side": "left"
+        }
+      ]
+    },
+    {
+      "index": 15,
+      "label": "og_verified_2",
+      "secret": "2026-11-29, all four parts with g6: open-gate clips play on the camera at 24.00 and 23.976, the whole 3:2 frame on the touchscreen and HDMI (1616x1080), labelled 6K(3:2); AF, AMF and tap to focus work in open gate; the VIO alarm in 0 of 7 cold boots into open gate (the mode by the owner's report), before in 8 of 12 boots into open gate, confirmed or likely (7 of the 12 classified from indirect signs). Without the dji_cst service names and with SELinux enforcing: select, record at 24.00 and 23.976, play back, leave open gate. 2026-12-02: the set installed again with open_gate.py, every step exit code 0",
+      "nonce": "bb4356d8c2c00cebbb298e5af4564af566d6bd0ab51a28b8c36fce290ab980d6",
+      "leaf_hash": "57b709392f2c921e05ea87b6d49ed563489a14e30b28cedc0d375a8f8605611d",
+      "merkle_proof": [
+        {
+          "hash": "3df60cd3059b3e3f6fc4f317b14e9987f4b4ebeb04f62b05a4bfefa755d3cd3a",
+          "side": "left"
+        },
+        {
+          "hash": "f83e92684310ac92eba4f73ec9de4a6d7485293ad3aa4a00feeb7c72a829a61f",
+          "side": "left"
+        },
+        {
+          "hash": "40b11257bb4f9e61919eaa25c3641e5718803366c4d2ffcffd6ca4be52546d81",
+          "side": "left"
+        },
+        {
+          "hash": "193cc6e06210387bc9ae2400e709ed3c47187e49511c2680cba16318885e33ab",
+          "side": "left"
+        }
+      ]
+    }
+  ]
+}
