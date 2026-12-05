@@ -25,7 +25,6 @@ Usage:
   sudo $(which python3) scripts/restore_gui_open_gate.py      # back to stock
 """
 import argparse
-import atexit
 import hashlib
 import os
 import random
@@ -33,7 +32,6 @@ import re
 import signal
 import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -777,18 +775,21 @@ PATCH_SETS["g5-open-gate-ui"] = {
         "(including in open gate), frame-rate, project-rate and 6K/4K/2K "
         "changes, User Profile loads and the 8K head do not reach it; 4,704 "
         "selections gave identical results with and without the change.",
-        "Read in code, never observed: from H.264 or ProRes 422 the "
-        "confirmation lists the codec change to ProRes RAW beside the "
-        "resolution (and the frame rate when it changes), and confirming sends "
-        "one request. The fields sent are the ones DJI's own codec-menu change "
-        "to ProRes RAW sends (codec, RAW profile, bit depth, quality, rates), "
-        "plus image area and resolution, all taken from the open gate entry, "
-        "whose codec fields equal DJI's Full Frame 6K ProRes RAW entry. As "
-        "for every ProRes RAW format, stock code sends quality 'Normal' and "
-        "turns the dynamic-range option off. "
+        "Observed on the camera (2026-11-28): from ProRes 4444 XQ, 422 HQ, 422 "
+        "LT and H.264, the confirmation listed the change to ProRes RAW, and "
+        "the camera then set Open Gate, ProRes RAW, 6K/3:2 (from 30 fps at "
+        "24.00). Cancel in the confirmation set nothing. After the switch-ins "
+        "from 422 HQ and 422 LT the camera recorded in open gate. "
+        "Read in code: confirming sends one request, with the fields DJI's own "
+        "codec-menu change to ProRes RAW sends (codec, RAW profile, bit depth, "
+        "quality, rates), plus image area and resolution, all taken from the "
+        "open gate entry, whose codec fields equal DJI's Full Frame 6K ProRes "
+        "RAW entry. As for every ProRes RAW format, stock code sends quality "
+        "'Normal' (the camera's trace shows Normal) and turns the "
+        "dynamic-range option off. "
         "Not examined: settings outside the record format (LUT, EI) that the "
-        "daemon may adjust itself. What the daemon does with a codec-changing "
-        "switch-in has not been observed.",
+        "daemon may adjust itself. The test compared only the dynamic-range "
+        "and LUT settings shown on the screen.",
         "The previous codec is NOT restored on leaving open gate: the camera "
         "stays in ProRes RAW until another codec is selected.",
         "S&Q (slow and quick), observed on the camera with g4: with S&Q on, a "
@@ -797,8 +798,9 @@ PATCH_SETS["g5-open-gate-ui"] = {
         "accepts it. In open gate, sensor rates 1 to 24 were accepted with "
         "project 24 and 23.976, and sensor 24 with project 29.97, 30, 50 and "
         "60; sensor 60 was refused. Clip content from these states has not "
-        "been checked. Not tried: an S&Q switch-in that also changes the "
-        "codec.",
+        "been checked. Observed with this set: with S&Q on, a switch-in from "
+        "H.264 at sensor 60 and project 30 set ProRes RAW at sensor 24 and "
+        "project 30.",
         "8K sensor head (read in code, never observed): the lists are shared, "
         "so 'Open Gate' is the top row there too, with its preview, and "
         "selecting it is still refused, because no open gate entry is "
@@ -941,27 +943,31 @@ def _classify_bytes(data):
 def pull_and_check():
     """Pull GUI binary once, return (state, local_path) or (error_state, None).
 
-    The copy goes to a new file of its own (mkstemp), never to a fixed name
-    in the shared temp folder: this runs as root. The caller removes it. On
-    the error return or an exception it is removed here, and in any case
-    when the script ends.
+    The copy goes into a new private folder (mod_common.pull_private), never
+    to a fixed name in the shared temp folder: this runs as root. The caller
+    removes it with _drop_copy(). On the error return or an exception it is
+    removed here, and in any case when the script ends.
     """
-    fd, local = tempfile.mkstemp(prefix="ronin4d_gui_")
-    os.close(fd)
-    atexit.register(mod_common._remove_file, local)
+    print("  Pulling dji_gui_lcd (35MB)...")
+    rc, out, local, folder = mod_common.pull_private(GUI_PATH, timeout=180, run=_adb_cmd)
     try:
-        state, path = _pull_into(local)
+        state, path = _check_pulled(rc, out, local)
     except BaseException:
-        mod_common._remove_file(local)
+        mod_common.remove_private_folder(folder)
         raise
     if path is None:
-        mod_common._remove_file(local)
+        mod_common.remove_private_folder(folder)
     return state, path
 
 
-def _pull_into(local):
-    print("  Pulling dji_gui_lcd (35MB)...")
-    rc, out = _adb_cmd(["pull", GUI_PATH, local], timeout=180)
+def _drop_copy(local_path):
+    """Remove a copy from pull_and_check() and its private folder."""
+    if local_path:
+        mod_common._remove_file(local_path)
+        mod_common.remove_private_folder(os.path.dirname(local_path))
+
+
+def _check_pulled(rc, out, local):
     if rc != 0:
         print(f"  Pull: FAIL - {out}")
         return "error", None
@@ -1186,15 +1192,13 @@ def apply_patches(local_path):
 
     finally:
         adb_shell(f"rm -f {GUI_STAGED}", timeout=10)
-        if os.path.exists(local_path):
-            os.unlink(local_path)
+        _drop_copy(local_path)
 
 
 def verify_patches():
     """Verify patches are applied on camera by re-pulling and checking."""
     state, local = pull_and_check()
-    if local and os.path.exists(local):
-        os.unlink(local)
+    _drop_copy(local)
     ok = state == "patched"
     print(f"  Verify: {'PASS' if ok else 'FAIL'} (state={state})")
     return ok
@@ -1349,7 +1353,7 @@ def restart_gui(expected_sha):
     print("\n  Patched GUI failed its checks. Rolling back to stock...")
     if not rollback_to_stock_link():
         print("  ROLLBACK FAILED. Do NOT power-cycle. Run:")
-        print("    sudo python3 -I scripts/restore_gui_open_gate.py")
+        print("    sudo $(which python3) scripts/restore_gui_open_gate.py")
         return False
     if restart_and_check(STOCK_SHA256):
         print("  Stock GUI restored and running.")
@@ -1370,7 +1374,7 @@ def finish_existing_patch(local_path):
     """
     with open(local_path, "rb") as f:
         data = bytearray(f.read())
-    os.unlink(local_path)
+    _drop_copy(local_path)
     patched_sha = hashlib.sha256(data).hexdigest()
     for p in PATCHES:
         data[p["offset"]:p["offset"]+4] = p["original"]
@@ -1379,7 +1383,7 @@ def finish_existing_patch(local_path):
         return 1
     if not check_meta(GUI_PATH, len(data)):
         print("ERROR: Patched binary has the wrong owner, mode or label.")
-        print("  Run: sudo python3 -I scripts/restore_gui_open_gate.py")
+        print("  Run: sudo $(which python3) scripts/restore_gui_open_gate.py")
         return 1
     pid = _gui_pid()
     if pid and remote_sha256(f"/proc/{pid}/exe") == patched_sha:
@@ -1458,7 +1462,7 @@ def guarded(step):
             pass
         if not stock:
             print("  The stock binary could NOT be confirmed. Do NOT power-cycle.")
-            print("  Reconnect and run: sudo python3 -I scripts/restore_gui_open_gate.py")
+            print("  Reconnect and run: sudo $(which python3) scripts/restore_gui_open_gate.py")
             return 3                     # say so in the exit code
         raise
     finally:
@@ -1475,13 +1479,13 @@ def install_and_restart(local_path):
     if not patched_sha:
         if remote_sha256(GUI_PATH) == STOCK_SHA256:
             print("ERROR: Patch failed. The stock binary is still installed.")
-            print("  If in doubt: sudo python3 -I scripts/restore_gui_open_gate.py")
+            print("  If in doubt: sudo $(which python3) scripts/restore_gui_open_gate.py")
         else:
             # The rename may have happened and the rollback may not have
             # (for example the ADB link dropped in between).
             print("ERROR: Patch failed and the installed binary could not be")
             print("  confirmed as stock. Do NOT power-cycle. Reconnect and run:")
-            print("    sudo python3 -I scripts/restore_gui_open_gate.py")
+            print("    sudo $(which python3) scripts/restore_gui_open_gate.py")
         return 1
 
     print("\n[9] Verifying patches...")
@@ -1490,7 +1494,7 @@ def install_and_restart(local_path):
         print("ERROR: Verification failed. Rolling back to stock...")
         if not rollback_to_stock_link():
             print("  Rollback failed. Do NOT restart the GUI or power-cycle.")
-            print("  Run: sudo python3 -I scripts/restore_gui_open_gate.py")
+            print("  Run: sudo $(which python3) scripts/restore_gui_open_gate.py")
         return 1
 
     print("\n[10] Restarting GUI...")
@@ -1525,6 +1529,7 @@ def main():
     parser.add_argument("--manual", action="store_true",
                         help="Manual TetherKit/ADB setup (multi-terminal)")
     parser.add_argument("--tetherkit-bin", help="Path to tetherkit-cli binary")
+    mod_common.add_desqueeze_argument(parser)
     args = parser.parse_args()
     mod_common.VERBOSE = args.verbose
 
@@ -1535,7 +1540,8 @@ def main():
     if not args.patch_set:
         print("No patch set selected, so nothing was done.\n")
         print_patch_sets()
-        print("\nTo return a patched camera to stock: scripts/restore_gui_open_gate.py")
+        print("\nTo return a patched camera to stock:")
+        print("  sudo $(which python3) scripts/restore_gui_open_gate.py")
         return 2
     chosen = PATCH_SETS.get(args.patch_set)
     if chosen is None:
@@ -1549,6 +1555,7 @@ def main():
         print_patch_sets()
         return 2
     PATCHES[:] = chosen["patches"]
+    mod_common.require_root()            # also with --manual
 
     log_path = setup_logging(__file__)
     print("DJI Ronin 4D — Deploy GUI patch set")
@@ -1627,6 +1634,8 @@ def main():
         return 1
     if not mod_common.check_head_for_apply():
         return 1
+    if not mod_common.check_desqueeze_for_apply(args.desqueeze_off_confirmed):
+        return 1
 
     print("\n[5] Remounting /system read-write...")
     if not adb_remount_rw():
@@ -1643,35 +1652,34 @@ def main():
     elif state == "unknown":
         print("ERROR: GUI binary has unexpected bytes at patch offsets.")
         print("  It is a different firmware version, or it carries another patch set.")
-        print("  To return to stock: sudo python3 -I scripts/restore_gui_open_gate.py")
-        if local_path and os.path.exists(local_path):
-            os.unlink(local_path)
+        print("  To return to stock: sudo $(which python3) scripts/restore_gui_open_gate.py")
+        _drop_copy(local_path)
         return 1
     with open(local_path, "rb") as f:
         pulled_sha = hashlib.sha256(f.read()).hexdigest()
     if pulled_sha != STOCK_SHA256:
         print("ERROR: GUI binary is not the known stock build.")
         print(f"  SHA256 {pulled_sha}, expected {STOCK_SHA256}")
-        os.unlink(local_path)
+        _drop_copy(local_path)
         return 1
     if not check_meta(GUI_PATH, os.path.getsize(local_path)):
         print("ERROR: Installed GUI binary has unexpected owner, mode or label.")
-        print("  Run scripts/restore_gui_open_gate.py to repair it first.")
-        os.unlink(local_path)
+        print("  Run this command first:")
+        print("    sudo $(which python3) scripts/restore_gui_open_gate.py")
+        _drop_copy(local_path)
         return 1
     rc, out = adb_shell("df -k /system", timeout=10)
     fields = out.splitlines()[-1].split() if rc == 0 and out else []
     if len(fields) >= 4 and fields[3].isdigit() and int(fields[3]) < 50 * 1024:
         print(f"ERROR: Only {int(fields[3]) // 1024} MB free on /system; need 50 MB.")
-        os.unlink(local_path)
+        _drop_copy(local_path)
         return 1
     print(f"  State: {state} (stock SHA256 verified, ready to patch)")
 
     print("\n[7] Backing up dji_gui_lcd...")
     if not backup_gui():
         print("ERROR: Backup failed. Aborting.")
-        if local_path and os.path.exists(local_path):
-            os.unlink(local_path)
+        _drop_copy(local_path)
         return 1
     try:
         with open(local_path, "rb") as f:
@@ -1698,7 +1706,7 @@ def main():
     print("and run the restore script.")
     print(f"\nRollback link: {GUI_STOCK_LINK}")
     print(f"Backup: {GUI_BACKUP}")
-    print(f"Restore: sudo python3 -I scripts/restore_gui_open_gate.py")
+    print(f"Restore: sudo $(which python3) scripts/restore_gui_open_gate.py")
     return 0
 
 

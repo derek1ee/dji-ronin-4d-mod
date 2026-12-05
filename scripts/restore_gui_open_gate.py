@@ -113,18 +113,16 @@ def rebuild_stock_from_installed():
     original bytes are written back. A result counts only if its SHA256 is the
     stock one, so at most one set can match and nothing else is ever returned.
     """
-    fd, local = tempfile.mkstemp(prefix="ronin4d_gui_")
-    os.close(fd)
+    rc, out, local, folder = mod_common.pull_private(GUI_PATH, timeout=180,
+                                                     run=_apply._adb_cmd)
     try:
-        rc, out = _apply._adb_cmd(["pull", GUI_PATH, local], timeout=180)
         if rc != 0:
             print(f"  Pull: FAIL - {out}")
             return None
         with open(local, "rb") as f:
             data = f.read()
     finally:
-        if os.path.exists(local):
-            os.unlink(local)
+        mod_common.remove_private_folder(folder)
     for name, patch_set in _apply.PATCH_SETS.items():
         patches = patch_set["patches"]
         if not all(data[p["offset"]:p["offset"] + 4] == p["patched"] for p in patches):
@@ -177,6 +175,7 @@ def main():
     parser.add_argument("--tetherkit-bin", help="Path to tetherkit-cli binary")
     args = parser.parse_args()
     mod_common.VERBOSE = args.verbose
+    mod_common.require_root()            # also with --manual
 
     log_path = setup_logging(__file__)
     print("DJI Ronin 4D — Restore Stock GUI (remove any GUI patch set)")

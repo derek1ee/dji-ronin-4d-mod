@@ -199,6 +199,7 @@ def main():
     parser.add_argument("--tetherkit-bin", help="Path to tetherkit-cli binary")
     args = parser.parse_args()
     mod_common.VERBOSE = args.verbose
+    mod_common.require_root()            # also with --manual
 
     log_path = setup_logging(__file__)
     print("DJI Ronin 4D — Apply ProRes mod")

@@ -132,6 +132,7 @@ def main():
     pb.add_session_arguments(parser)
     args = parser.parse_args()
     mod_common.VERBOSE = args.verbose
+    mod_common.require_root()            # also with --manual
 
     log_path = setup_logging(__file__)
     print("DJI Ronin 4D — Restore stock files (open-gate autofocus fix)")

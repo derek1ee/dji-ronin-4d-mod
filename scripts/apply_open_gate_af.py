@@ -47,6 +47,13 @@ be applied and restored in any order. The usual order: cst_open_gate.py
 The camera must not be recording or playing a clip when you run this: the
 camera service is restarted, and the live picture goes away for some seconds.
 
+Display desqueeze must be off. On one camera (2026-12-04), with display
+desqueeze on (1.33x), the camera service restarted at this script's Open Gate
+check, and the script put the stock files back. With it off, the same run
+completed. The cause is not known. So the script reads the camera's saved
+setting before any change and stops while it is on (as do the other
+open-gate install scripts; see mod_common.check_desqueeze_for_apply).
+
 Requires: Python 3.6+, pyserial, adb, TetherKit (see requirements.txt).
 Prerequisite: the camera must be prepared once (prepare_camera.py, or the
 first run of apply_config_mod.py): VOFF written, then a power cycle.
@@ -443,7 +450,8 @@ def install_and_check(targets, states, modes_moved):
             pb.finalize_system()
         except BaseException:
             print("  Rollback could not run. Do NOT power-cycle. Reconnect and run")
-            print("  this script again, or scripts/restore_open_gate_af.py.")
+            print("  this script again, or:")
+            print("    sudo $(which python3) scripts/restore_open_gate_af.py")
         if not stock:
             return 3                     # rollback incomplete: say so in the exit code
         raise
@@ -467,6 +475,7 @@ def main():
                         help="Required: this fix has been verified on one camera "
                              "only")
     pb.add_session_arguments(parser)
+    mod_common.add_desqueeze_argument(parser)
     args = parser.parse_args()
     mod_common.VERBOSE = args.verbose
 
@@ -475,8 +484,9 @@ def main():
         print("including power cycles into open gate. It replaces a camera")
         print("service plugin and edits the 6K sensor head's conf. Read the notes at")
         print("the top of this script, then pass --experimental to install it.")
-        print("\nTo return to stock: scripts/restore_open_gate_af.py")
+        print("\nTo return to stock: sudo $(which python3) scripts/restore_open_gate_af.py")
         return 2
+    mod_common.require_root()            # also with --manual
 
     log_path = setup_logging(__file__)
     print("DJI Ronin 4D — Open-gate autofocus fix (EXPERIMENTAL)")
@@ -492,6 +502,8 @@ def main():
         return 1
     if not mod_common.check_head_for_apply():
         return 1
+    if not mod_common.check_desqueeze_for_apply(args.desqueeze_off_confirmed):
+        return 1
 
     print("\n[6] Reading the files to change (read-only)...")
     targets = make_targets()
@@ -499,7 +511,8 @@ def main():
     if states is None:
         print("ERROR: Nothing was changed.")
         print("  If the conf was edited by hand or by an unfinished experiment,")
-        print("  put it back first. scripts/restore_open_gate_af.py undoes this fix.")
+        print("  put it back first. This command undoes this fix:")
+        print("    sudo $(which python3) scripts/restore_open_gate_af.py")
         return 1
     if not pb.free_space_ok():
         print("ERROR: Nothing was changed.")

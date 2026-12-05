@@ -114,6 +114,7 @@ def main():
 
     # A missing delta file is tolerated: the backup may be enough.
     delta = load_iq_delta()
+    mod_common.require_root()            # also with --manual
 
     log_path = setup_logging(__file__)
     print("DJI Ronin 4D — Restore stock files (open-gate playback fix)")

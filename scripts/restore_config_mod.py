@@ -211,6 +211,7 @@ def main():
                              "This also removes its other changes. Build 17995 only")
     args = parser.parse_args()
     mod_common.VERBOSE = args.verbose
+    mod_common.require_root()            # also with --manual
 
     log_path = setup_logging(__file__)
     print("DJI Ronin 4D — Restore PROSSD verification")

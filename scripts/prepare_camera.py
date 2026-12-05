@@ -100,7 +100,8 @@ def run(args):
     if not build_ok:
         print("\nERROR: this camera runs another firmware build. The marker position")
         print("  was read from the build named above, and the mod scripts")
-        print("  accept only that build. Nothing was written.")
+        print("  accept only that build. The marker was not written, and no file")
+        print("  was changed.")
         return 1
 
     if not args.yes and not mod_common.ask_yes([
@@ -151,6 +152,7 @@ def main():
     if args.check_mac:
         print("DJI Ronin 4D — Checking this Mac (nothing is sent to the camera)")
         return mod_common.preflight(install=args.install)
+    mod_common.require_root()            # all other modes connect to the camera
 
     log_path = mod_common.setup_logging(__file__)
     print("DJI Ronin 4D — Prepare the camera for the mods"

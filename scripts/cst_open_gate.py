@@ -605,7 +605,7 @@ def read_state():
     return state, entries, answer == "exists"
 
 
-def run_modes_only():
+def run_modes_only(desqueeze_confirmed=False):
     """Default route: move the two modes to video_id and change nothing else."""
     print("\n[4] Reading the camera's files (read-only)...")
     found = read_state()
@@ -630,6 +630,8 @@ def run_modes_only():
         return 0
 
     if not mod_common.check_head_for_apply():
+        return 1
+    if not mod_common.check_desqueeze_for_apply(desqueeze_confirmed):
         return 1
     print("\n[5] Checking dm-verity state...")
     if not adb_check_voff():
@@ -657,7 +659,7 @@ def run_modes_only():
     print("OPEN GATE MODES MOVED TO video_id")
     print("=" * 50)
     print("Power-cycle the camera now, so the daemon loads the new mode list.")
-    print("Nothing else was changed. Next: scripts/apply_gui_open_gate.py")
+    print("Nothing else was changed. Next: sudo $(which python3) scripts/apply_gui_open_gate.py")
     print("(see 'Open gate' in the instructions).")
     print(f"Backup: {IMX410_CONF_BACKUP}")
     print("To undo: sudo $(which python3) scripts/cst_open_gate.py --restore")
@@ -752,6 +754,7 @@ def main():
                              "connectivity only")
     parser.add_argument("--verbose", action="store_true",
                         help="Show DUSS protocol debug output")
+    mod_common.add_desqueeze_argument(parser)
     args = parser.parse_args()
     mod_common.VERBOSE = args.verbose
 
@@ -760,6 +763,7 @@ def main():
         parser.error("--restore and --cst cannot be used together")
     if (args.mode or args.no_config_mod) and not args.cst:
         parser.error("--mode and --no-config-mod apply only with --cst")
+    mod_common.require_root()
 
     case_name = CST_CASES[args.mode or "raw"]
     log_path = mod_common.setup_logging(__file__)
@@ -830,7 +834,7 @@ def main():
     if args.restore:
         return run_restore()
     if not args.cst:
-        return run_modes_only()
+        return run_modes_only(args.desqueeze_off_confirmed)
 
     # --- Phase 2 (--cst only): Verify prerequisites ---
     print("\n" + "=" * 50)
@@ -854,6 +858,8 @@ def main():
     need_restart = False
     if not mod_common.check_head_for_apply():
         return 1
+    if not mod_common.check_desqueeze_for_apply(args.desqueeze_off_confirmed):
+        return 1
 
     # From the first possible write to the end: not to be cut off between a
     # file replacement and its verification, or with the camera service
@@ -876,7 +882,7 @@ def main():
             return 1
         if not verify_config_mod():
             print("ERROR: Config mod verification failed.")
-            print("  To undo: sudo python3 -I scripts/cst_open_gate.py --restore")
+            print("  To undo: sudo $(which python3) scripts/cst_open_gate.py --restore")
             return 1
         need_restart = True
     else:
@@ -901,7 +907,7 @@ def main():
             return 1
         if not check_selinux_service_context():
             print("ERROR: SELinux fix verification failed.")
-            print("  To undo: sudo python3 -I scripts/cst_open_gate.py --restore")
+            print("  To undo: sudo $(which python3) scripts/cst_open_gate.py --restore")
             return 1
         need_reboot = True
 

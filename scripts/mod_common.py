@@ -12,6 +12,7 @@ import re
 import platform
 import pwd
 import random
+import shlex
 import shutil
 import signal
 import subprocess
@@ -140,6 +141,35 @@ TESTED_PYTHON = (3, 15)          # every camera test so far ran on this version
 MIN_MACOS = (13, 3)              # TetherKit's own minimum
 MIN_CMAKE = (3, 24)              # TetherKit's CMakeLists.txt
 MIN_FREE_MB = 200                # for the local backups
+
+
+# --- Root check (every script that connects to the camera) -------------------
+# The USB network connection needs root: TetherKit and ifconfig run with sudo,
+# and TetherKit starts in a new session with no terminal, so sudo cannot ask
+# for a password there. Before this check, a run without sudo asked for the
+# password once, did the serial step (debug bridge, SELinux permissive, adb
+# over TCP) and then failed when it started TetherKit. Each script calls
+# require_root() after its argument checks (so --help and a usage error work
+# without sudo) and before its first dependency check, serial, adb, sudo,
+# TetherKit, ifconfig or ping call. start_session(), setup_network() and
+# rcam_prep() call it too, so no path can reach these steps without root.
+# Exit code 1: in the exit-code table of each script, 1 is a refusal.
+
+EXIT_NOT_ROOT = 1
+
+
+def require_root():
+    """Return if the script runs as root. Otherwise print the command to use
+    and stop with EXIT_NOT_ROOT. Nothing is sent to the camera before."""
+    if os.geteuid() == 0:
+        return
+    command = " ".join(["sudo $(which python3)"] + [shlex.quote(a) for a in sys.argv])
+    print("ERROR: this command must start with sudo $(which python3).")
+    print("  The USB network connection to the camera needs administrator rights.")
+    print("  The script sent nothing to the camera.")
+    print("  Run this command:")
+    print(f"    {command}", flush=True)
+    sys.exit(EXIT_NOT_ROOT)
 
 
 def _real_home():
@@ -595,8 +625,23 @@ def open_serial(port, baudrate=8_000_000):
     return sp
 
 
+# The iq:load handler puts the path into "cd %s ; %s -b %s %s" in a 256-byte
+# buffer (F206, F210), after this text. A longer command would be cut, and the
+# shell would run the cut command. The debug bridge splits its payload at
+# whitespace, and RCAM splits arguments at ':'.
+RCAM_SYSTEM_PREFIX = "cd /system/etc/iq ; /system/bin/flatc -b /etc/iq/config.fbs "
+RCAM_SYSTEM_MAX = 255
+
+
+def rcam_system_length(shell_cmd):
+    """Length of the string the camera gives to system() for this command."""
+    return len(RCAM_SYSTEM_PREFIX) + len(f"/tmp/x;{shell_cmd};false")
+
+
 def build_rcam_iq_inject(sequence, shell_cmd):
     # F223/F258: ;false forces non-zero exit so the handler responds.
+    if re.search(r"[\s:]", shell_cmd) or rcam_system_length(shell_cmd) > RCAM_SYSTEM_MAX:
+        raise ValueError(f"command not sendable through RCAM: {shell_cmd!r}")
     text = f"iq:load:/tmp/x;{shell_cmd};false"
     payload = (
         b"DJI-DBG-CAM rcam_dbg-cmd cmdline=rcam:"
@@ -666,25 +711,79 @@ def activate_debug_bridge(sp, seq):
     return False, seq
 
 
+# --- SELinux to permissive: one byte of kernel memory ------------------------
+# The session start writes 0 to the enforcing byte of the kernel's
+# selinux_state through /dev/mem: physical page 6649, byte 3545. The address
+# comes from the kernel image of firmware 01.05.1802 (F254;
+# docs/prores-422hq-cfexpress-procedure.md), so it is right only on that
+# kernel. The kernel's release string (uname -r, and the banner in
+# /proc/version) is "5.4.123-rt59-g1aec967f6c03-ab17995"; KERNEL_KEY is its
+# source and build part. The camera checks it before it reads the page.
+# uname reads no file: in the firmware's policy the RCAM shell's domain
+# (start_dji_camera) cannot read /proc/version while SELinux is enforcing.
+# The write stays in RAM: the camera is enforcing again after a power cycle.
+KERNEL_KEY = "g1aec967f6c03-ab17995"
+SELINUX_PAGE = 6649
+SELINUX_BYTE = 3545
+# The longest command known to have run through the injection (2026-11-19),
+# after the ${IFS} substitution. The commands below stay within it.
+RCAM_CMD_PROVEN = 111
+
+
+def selinux_commands(tag):
+    """The commands that set SELinux to permissive, as (label, command).
+
+    Each command does its part only if the command before it left its file,
+    so a command that did not run or failed stops the ones after it. The
+    files carry this run's tag (lowercase letters only), so no file from an
+    earlier run in the same boot is used. The first command also removes
+    /tmp/pg, the file of earlier versions.
+
+      o  the kernel's release line if it has KERNEL_KEY; else empty
+      p  the page, read only if o is not empty
+      f  p, renamed only if the read gave all 4096 bytes
+         then the enforcing byte of f is set to 0 (toolbox dd cuts f after
+         that byte), and f is written back only if it exists
+    If the patch fails, f is written back as read seconds before: never
+    zeros, never a page of an earlier run.
+    """
+    o, p, f = (f"/tmp/pg{role}{tag}" for role in "opf")
+    return [
+        ("Check kernel",
+         f"rm -f /tmp/pg /tmp/pg?{tag};uname -r|grep {KERNEL_KEY}>{o}"),
+        ("Read memory page",
+         f"test -s {o}&&dd if=/dev/mem of={p} bs=4096 skip={SELINUX_PAGE} count=1"),
+        ("Check full page",
+         f"wc -c {p}|grep -q 4096&&mv {p} {f}"),
+        ("Patch enforcing byte",
+         rf"test -f {f}&&printf '\x00'|dd of={f} bs=1 seek={SELINUX_BYTE}"),
+        ("Write page back",
+         f"test -f {f}&&dd if={f} of=/dev/mem bs=4096 seek={SELINUX_PAGE} count=1"),
+        ("Remove page files",
+         f"rm -f /tmp/pg?{tag}"),
+    ]
+
+
 def disable_selinux(sp, seq):
-    """Disable SELinux via /dev/mem page patching. Fire-and-forget."""
-    _, seq = inject(sp, seq, "Read memory page",
-                    _ifs("dd if=/dev/mem of=/tmp/pg bs=4096 skip=6649 count=1"))
-    time.sleep(0.3)
-    _, seq = inject(sp, seq, "Patch enforcing byte",
-                    _ifs(r"printf '\x00'|dd of=/tmp/pg bs=1 seek=3545"))
-    time.sleep(0.3)
-    _, seq = inject(sp, seq, "Write page back",
-                    _ifs("dd if=/tmp/pg of=/dev/mem bs=4096 seek=6649 count=1"))
-    time.sleep(0.3)
+    """SELinux to permissive until power-off, on the kernel of firmware
+    01.05.1802 only. Fire-and-forget: the checks run on the camera, inside the
+    commands (selinux_commands); the Mac waits for nothing but RCAM's usual
+    reply to each command. On another kernel SELinux stays enforcing, and
+    check_selinux_permissive() says why once ADB is up."""
+    tag = "".join(random.choice("abcdefghijklmnopqrstuvwxyz") for _ in range(3))
+    for label, cmd in selinux_commands(tag):
+        _, seq = inject(sp, seq, label, _ifs(cmd))
+        time.sleep(0.3)
     return seq
 
 
 def enable_adb_tcp(sp, seq):
-    """Enable ADB on TCP port 5555 via RCAM injection. Fire-and-forget."""
-    _, seq = inject(sp, seq, "Set persist.adb.tcp.port 5555",
-                    _ifs("setprop persist.adb.tcp.port 5555"))
-    time.sleep(0.3)
+    """Start adbd on TCP port 5555 via RCAM injection. Fire-and-forget.
+
+    init already sets service.adb.tcp.port=5555 at each boot (F268); it is set
+    again here. Earlier versions also stored persist.adb.tcp.port=5555. That
+    property has no effect (F268), and it stays on /data.
+    """
     _, seq = inject(sp, seq, "Set service.adb.tcp.port 5555",
                     _ifs("setprop service.adb.tcp.port 5555"))
     time.sleep(0.3)
@@ -705,6 +804,7 @@ def rcam_prep(sp, seq):
     causing all subsequent RCAM commands to fail. Verification moves to
     ADB Phase 2 where we get real output.
     """
+    require_root()
     print("\n[1] Activating debug bridge...")
     ok, seq = activate_debug_bridge(sp, seq)
     if not ok:
@@ -1181,32 +1281,45 @@ def check_camera_prepared(quiet=False):
 
 
 def check_selinux_permissive():
-    """Verify SELinux is permissive via ADB. Returns True if permissive."""
+    """Verify SELinux is permissive via ADB. Returns True if permissive.
+
+    If it is not, read the firmware build and the kernel release: on another
+    kernel the session start does not write kernel memory (disable_selinux),
+    so SELinux stays enforcing, and the firmware is the cause to report.
+    uname needs no file access, so it works while SELinux is enforcing.
+    """
     rc, out = adb_shell("getenforce")
     if rc == 0 and "permissive" in out.lower():
         return True
+    rc, build = adb_shell("getprop ro.build.display.id")
+    build = build.strip() if rc == 0 else ""
+    rc, kernel = adb_shell("uname -r")
+    kernel = kernel.strip() if rc == 0 else ""
+    if (build and build != EXPECTED_BUILD) or (kernel and KERNEL_KEY not in kernel):
+        print(f"ERROR: this camera runs firmware build '{build or 'unreadable'}',")
+        print(f"  kernel '{kernel or 'unreadable'}'.")
+        print(f"  The mods are only for firmware 01.05.1802: build '{EXPECTED_BUILD}',")
+        print(f"  kernel '...{KERNEL_KEY}'.")
+        print("  On another kernel the scripts do not write kernel memory, so SELinux")
+        print("  stays enforcing. The script changed no file on the camera.")
+        return False
     print(f"  WARNING: SELinux is {out.strip() if out else 'unknown'}.")
     print("  RCAM SELinux disable may not have taken effect.")
     print("  Power-cycle the camera and retry.")
     return False
 
 
-def _prime_sudo():
-    """Prime sudo timestamp cache so later sudo calls don't re-prompt."""
-    print("  TetherKit and ifconfig need admin privileges.")
-    try:
-        result = subprocess.run(["sudo", "-v"], timeout=60)
-    except (subprocess.TimeoutExpired, OSError) as e:
-        print(f"  sudo -v: {e}")
-        return False
-    return result.returncode == 0
-
-
 def setup_network(manual=False, tetherkit_bin=None):
     """Start TetherKit + configure network. Returns True when camera is pingable.
 
     With manual=True, prints instructions and waits for user confirmation.
+
+    Root only (require_root). The sudo calls below then need no password.
+    The earlier non-root path (sudo -v first) is removed: the password that
+    sudo -v keeps is for this terminal only, and TetherKit starts in a new
+    session with no terminal, so its sudo could not use it.
     """
+    require_root()
     tk_bin = tetherkit_bin or TETHERKIT_BIN
 
     if manual:
@@ -1223,10 +1336,6 @@ def setup_network(manual=False, tetherkit_bin=None):
             print(f"  ADB verified: {out}")
             return True
         print(f"  ADB check failed (rc={rc}): {out}")
-        return False
-
-    if not _prime_sudo():
-        print("  ERROR: sudo authentication failed.")
         return False
 
     print("  Starting TetherKit...")
@@ -1313,20 +1422,64 @@ def _local_sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
+# --- Private copies of camera files on this Mac ------------------------------
+# The scripts run as root, and the temp folder can be shared by all users. adb
+# can make the destination file of a pull again by its name. So each pull goes
+# into a new folder of its own (mkdtemp: a new name, mode 700): no other user
+# can put a file or a link at that name, or read the copy. Each folder is
+# removed when its copy is no longer needed, and in any case when the script
+# ends (normal end, sys.exit, Ctrl-C; a hang-up or a kill goes through
+# sys.exit once TetherKit runs).
+_private_folders = set()
+
+
+def remove_private_folder(folder):
+    """Remove a folder made by pull_private() and all in it. Any other path
+    is left alone. Errors are ignored."""
+    if folder in _private_folders:
+        _private_folders.discard(folder)
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def _remove_private_folders():
+    for folder in list(_private_folders):
+        remove_private_folder(folder)
+
+
+atexit.register(_remove_private_folders)
+
+
+def pull_private(remote, timeout=60, run=None):
+    """Pull a camera file into a new private folder.
+
+    Returns (rc, out, local, folder): adb's result, the path of the copy
+    (missing or partial if rc is not 0) and its folder. The caller removes
+    the folder with remove_private_folder(). On an exception here (Ctrl-C
+    too) it is removed at once, and when the script ends in any case. run is
+    the adb runner (default _adb_cmd); a script with its own passes it.
+    """
+    folder = tempfile.mkdtemp(prefix="ronin4d_pull_")
+    _private_folders.add(folder)
+    local = os.path.join(folder, os.path.basename(remote) or "file")
+    try:
+        rc, out = (run or _adb_cmd)(["pull", remote, local], timeout=timeout)
+    except BaseException:
+        remove_private_folder(folder)
+        raise
+    return rc, out, local, folder
+
+
 def adb_pull_bytes(path, label):
     """Read a camera file into memory, checked against its on-camera SHA256."""
-    fd, local = tempfile.mkstemp(prefix="ronin4d_pull_")
-    os.close(fd)
+    rc, out, local, folder = pull_private(path)
     try:
-        rc, out = _adb_cmd(["pull", path, local])
         if rc != 0:
             print(f"  {label}: pull FAIL - {out}")
             return None
         with open(local, "rb") as f:
             data = f.read()
     finally:
-        if os.path.exists(local):
-            os.unlink(local)
+        remove_private_folder(folder)
     if not data or _adb_sha256(path) != _local_sha256(data):
         print(f"  {label}: pull FAIL - local copy does not match {path}")
         return None
@@ -1891,7 +2044,11 @@ def start_session(args, quiet_env=False):
 
     Unlike the per-step scripts' own session start, this does not require
     VOFF: it must work on a camera that has not been prepared yet.
+
+    Root only: require_root() stops a run without root before the first step
+    (collect_diagnostics.py relies on this; it does not call it itself).
     """
+    require_root()
     if not quiet_env:
         print("\n[0] Environment...")
         log_environment()
@@ -1978,9 +2135,12 @@ def check_firmware_build(refuse=True):
         return True
     shown = build or "unreadable"
     if refuse:
+        # SELinux is permissive here: the kernel is the one of build 17995
+        # (disable_selinux checks it), but the Android build is another.
         print(f"ERROR: this camera runs firmware build '{shown}'.")
         print(f"  This mod was verified only on '{EXPECTED_BUILD}'.")
-        print("  Nothing was changed.")
+        print("  The script changed no file. SELinux stays permissive until the")
+        print("  camera is powered off.")
         return False
     print(f"  WARNING: firmware build '{shown}' is not the verified one; continuing,")
     print("  because the restore only sets one value back.")
@@ -2055,6 +2215,159 @@ def check_head_for_apply():
           f"({HEAD_LINK} -> {target or 'unreadable'}).")
     print("  Open gate is for the X9-6K head only. Continuing.")
     return True
+
+
+# --- Display desqueeze ---------------------------------------------------------
+# With display desqueeze on (1.33x), one camera's camera service restarted at
+# the autofocus step's Open Gate check (2026-12-04); with it off, the same
+# install completed. The cause is not known, so the open-gate install scripts
+# do not start while it is on.
+#
+# Where the value is kept (the camera service's log and libdcam_usm_v2.so):
+#   - The service keeps the X9-6K head's user settings in this file ("usm_init
+#     ... cur_usf_name:/data/camera/dji_current_camera_imx410_us.json") and,
+#     at every start, applies display_desqueeze from it ("apply
+#     node:display_desqueeze", then "set display desqueeze: [1.000000]").
+#   - The touchscreen program gets the factor from the service at its start
+#     ("get display desqueeze ratio", then "init push desqueeze Ratio"). It
+#     keeps no copy of its own.
+#   - The value is a 4-byte little-endian float as 8 hex digits, as in the
+#     default file /system/etc/dji_default_camera_imx410_us.json ("0000803f",
+#     1.0). With the setting off, the log shows 1.000000; at 1.5x, 1.500000.
+#   - A changed setting is saved after a delay of 10 s (0x989680 us, passed to
+#     usf_user_setting_set_auto_save). So the file can lag a change by about
+#     10 s; the messages say to wait 15 s.
+#   - The file has two display_desqueeze entries (comm_still, and comm_video
+#     with a soft link to it), as in the default file.
+DESQUEEZE_FILE = "/data/camera/dji_current_camera_imx410_us.json"
+DESQUEEZE_WAIT_S = 15
+# Given by open_gate.py to its install steps after the user confirmed, at its
+# start, that display desqueeze is off when the file could not be read.
+# It never overrides a value read as on.
+DESQUEEZE_CONFIRMED_OPTION = "--desqueeze-off-confirmed"
+DESQUEEZE_ON_LINES = [
+    "The open-gate install scripts do not start while display desqueeze is on.",
+    "On one camera with display desqueeze on, the camera service restarted",
+    "during the autofocus check of the install. The cause is not known yet.",
+    "Turn off display desqueeze on the camera. Wait "
+    f"{DESQUEEZE_WAIT_S} seconds: the camera",
+    "saves the setting approximately 10 seconds after a change. Then run the",
+    "command again. Keep display desqueeze off until the install ends.",
+]
+DESQUEEZE_QUESTION = [
+    "The script could not read the display desqueeze setting.",
+    "Look at the camera's touchscreen. Is display desqueeze off?",
+    f"(If it is on: type n, turn it off, wait {DESQUEEZE_WAIT_S} seconds and run the",
+    "command again.)",
+]
+
+
+def parse_display_desqueeze(data):
+    """Read display desqueeze from the bytes of DESQUEEZE_FILE. Pure.
+
+    Returns (state, ratio, detail): state is 'off' (factor 1.0), 'on' (a
+    factor above 1.0) or 'unknown'. ratio is the factor (None if unknown);
+    detail is the factor as text, or why the state is unknown. Every
+    display_desqueeze entry must be a factor and all must agree; anything
+    else is 'unknown', never a guess.
+    """
+    import json
+    import math
+    import struct
+    if not data:
+        return "unknown", None, "the settings file is empty"
+    try:
+        tree = json.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return "unknown", None, "the settings file is not complete JSON"
+    found = []
+
+    def walk(node):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key == "display_desqueeze":
+                    found.append(value)
+                else:
+                    walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+    walk(tree)
+    if not found:
+        return "unknown", None, "the settings file has no display_desqueeze entry"
+    ratios = []
+    for value in found:
+        digits = value.split(";", 1)[0] if isinstance(value, str) else ""
+        if not re.fullmatch(r"[0-9a-fA-F]{8}", digits):
+            return "unknown", None, f"a display_desqueeze entry is not a factor ({value!r:.40})"
+        ratio = struct.unpack("<f", bytes.fromhex(digits))[0]
+        # 1.0 is off; every other factor is above 1.0 (1.33x to 2x seen).
+        if not (math.isfinite(ratio) and 0.999 <= ratio <= 4.0):
+            return "unknown", None, f"a display_desqueeze entry is not a factor ({digits})"
+        ratios.append(ratio)
+    if max(ratios) - min(ratios) > 0.001:
+        return "unknown", None, ("the display_desqueeze entries disagree ("
+                                 + ", ".join(_factor_text(r) for r in ratios) + ")")
+    ratio = ratios[0]
+    if abs(ratio - 1.0) <= 0.001:
+        return "off", ratio, _factor_text(ratio)
+    return "on", ratio, _factor_text(ratio)
+
+
+def _factor_text(ratio):
+    """1.33x, 1.5x, 2x: as the camera shows the factors."""
+    return f"{ratio:.2f}".rstrip("0").rstrip(".") + "x"
+
+
+def read_display_desqueeze():
+    """Read the saved display desqueeze setting. Read-only: one pull of
+    DESQUEEZE_FILE. Returns (state, ratio, detail) as parse_display_desqueeze."""
+    data = adb_pull_bytes(DESQUEEZE_FILE, "Read camera settings")
+    if data is None:
+        return "unknown", None, f"{DESQUEEZE_FILE} could not be read"
+    return parse_display_desqueeze(data)
+
+
+def add_desqueeze_argument(parser):
+    """The open-gate install scripts accept DESQUEEZE_CONFIRMED_OPTION (from
+    open_gate.py only; not in --help)."""
+    import argparse
+    parser.add_argument(DESQUEEZE_CONFIRMED_OPTION, dest="desqueeze_off_confirmed",
+                        action="store_true", help=argparse.SUPPRESS)
+
+
+def print_desqueeze_refusal(detail):
+    print(f"ERROR: display desqueeze is on ({detail}). Nothing was changed.")
+    for line in DESQUEEZE_ON_LINES:
+        print(f"  {line}")
+
+
+def check_desqueeze_for_apply(confirmed=False):
+    """For the open-gate install scripts, before any change and after the
+    head check. Prints one line, or the refusal. Returns True to continue.
+
+    On: refuse. Not readable: ask the user, unless open_gate.py already asked
+    in this install (confirmed). The user can see the setting on the
+    touchscreen; a script that only stopped could block the install on a
+    camera whose file it cannot read, with nothing the user can do.
+    """
+    state, _, detail = read_display_desqueeze()
+    if state == "off":
+        print(f"  Display desqueeze: off ({detail})")
+        return True
+    if state == "on":
+        print_desqueeze_refusal(detail)
+        return False
+    print(f"  Display desqueeze: not read - {detail}.")
+    if confirmed:
+        print("  At the start of open_gate.py you confirmed that it is off. Continuing.")
+        return True
+    if ask_yes(DESQUEEZE_QUESTION):
+        return True
+    print("ERROR: display desqueeze was not confirmed off. Nothing was changed.")
+    print(f"  Turn off display desqueeze, wait {DESQUEEZE_WAIT_S} seconds, then run the "
+          "command again.")
+    return False
 
 
 # --- Copies of the camera's files on this Mac -------------------------------

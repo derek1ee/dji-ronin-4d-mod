@@ -26,20 +26,29 @@ Stay at the camera during `install`: steps 4 and 5 restart the camera
 service and ask you to confirm the picture on the touchscreen (3 minutes per
 question; no answer puts that step's files back).
 
+Display desqueeze. `install` does not start while display desqueeze is on
+(on one camera, with it on, the camera service restarted at the autofocus
+check; the cause is not known). It reads the camera's saved setting, and
+each install step reads it again before its changes. If the setting cannot
+be read, `install` asks you once. `restore` shows it but never stops for it.
+
 Recording open gate to a CFexpress card also needs the CFexpress unlock
 (apply_config_mod.py), a separate mod this script never installs or removes.
 Open gate is ProRes RAW only, and without the unlock the camera records
 ProRes RAW only to a DJI PROSSD (open gate on a PROSSD has not been tested).
 
-Every command needs a session with the camera, like every script here. That
-sets SELinux to permissive until the camera is powered off. The session
-start also stores persist.adb.tcp.port=5555 on /data. It has no effect on
-this firmware and is left as it is.
+Every command needs a session with the camera, like every script here. The
+first run after each power cycle writes one byte of kernel memory, only on
+the kernel of firmware 01.05.1802, to set SELinux to permissive until the
+camera is powered off. Earlier versions also stored persist.adb.tcp.port=5555
+on /data. It has no effect on this firmware and is left as it is.
 
 Exit codes:
     0  done (install complete, restore complete, or status shown)
     1  refused, or a step failed; every file on the camera is a complete
-       stock or new file and each component is consistent
+       stock or new file and each component is consistent. Also a restore
+       that found the sensor conf in a layout it does not know: the other
+       parts are stock, the conf is left as it is
     2  usage, or --experimental missing
     3  a component is in a mixed or unknown state: do NOT power-cycle; read
        the status printed above and run the named restore
@@ -93,6 +102,10 @@ STEP_SCRIPTS = {
 }
 # cst_open_gate.py has no --tetherkit-bin option.
 NO_TETHERKIT_OPTION = ("modes", "restore-modes")
+# The steps that check display desqueeze themselves (mod_common
+# .check_desqueeze_for_apply). They get DESQUEEZE_CONFIRMED_OPTION when the
+# user confirmed at the start of this install that the setting is off.
+DESQUEEZE_STEPS = ("modes", "gui", "playback", "af")
 
 
 # --- Reading the camera (no writes) -----------------------------------------
@@ -182,6 +195,8 @@ def read_state():
     # two lines and the mode move.
     st["af_conf_known"] = conf is not None and af.conf_is_known(conf)
 
+    # (state, ratio, detail): 'off', 'on' or 'unknown'.
+    st["desqueeze"] = mod_common.read_display_desqueeze()
     return st
 
 
@@ -199,13 +214,22 @@ def next_action(st):
     if st["access"] == "power-cycle-pending" or st["modes_pending"] == "yes":
         return f"Power-cycle the camera, then run {me} install --experimental"
     if st["access"] == "unknown":
-        return "Stop: the system partition is not in a known state (see prepare_camera.py --status)."
+        return ("Stop: the system partition is not in a known state. To see it: "
+                f"{mod_common.PREPARE_COMMAND} --status")
+    if st["modes"] == "unknown":
+        others = (st["gui"], st["playback"], st["af"]) != ("stock", "stock", "stock")
+        return ("Stop: the sensor conf is not in a layout cst_open_gate.py knows, and no "
+                "script here moves the sensor modes in it."
+                + (f" To put back the other open-gate parts: {me} restore" if others else ""))
     if st["gui"] in ("other", "unknown"):
         return f"The GUI is not stock and not g6: run {me} restore first, then install."
     done = (st["access"] == "ready" and st["modes"] == "moved" and st["gui"] == "g6"
             and st["playback"] == "installed" and st["af"] == "installed")
     if done:
         return "Complete. Nothing to do."
+    if st["desqueeze"][0] == "on":
+        return (f"Turn off display desqueeze, wait {mod_common.DESQUEEZE_WAIT_S} seconds, "
+                f"then run {me} install --experimental")
     return f"Run {me} install --experimental"
 
 
@@ -237,6 +261,11 @@ def print_state(st):
     print(f"4 Autofocus fix    {st['af']}"
           + "".join(f"\n     {n}: {s}" for n, s in st["af_files"]
                     if st["af"] in ("mixed", "unknown")))
+    dq_state, _, dq_detail = st["desqueeze"]
+    print("Display desqueeze  " + {
+        "off": "off",
+        "on": f"ON ({dq_detail}) - the install does not start while it is on",
+        "unknown": f"not read\n     {dq_detail}"}[dq_state])
     lib = st["cf_library"]
     if lib == "on":
         print(f"CFexpress unlock   config mod: {st['cf_config']};  retired library mod: on"
@@ -296,6 +325,8 @@ def run_step(step, extra, args, title):
         argv += ["--verbose"]
     if args.tetherkit_bin and step not in NO_TETHERKIT_OPTION:
         argv += ["--tetherkit-bin", args.tetherkit_bin]
+    if step in DESQUEEZE_STEPS and getattr(args, "desqueeze_confirmed", False):
+        argv += [mod_common.DESQUEEZE_CONFIRMED_OPTION]
     script = STEP_SCRIPTS[step]
     print("\n" + "#" * 64)
     print(f"# {title}")
@@ -322,7 +353,8 @@ def after_failure(args, what, rc):
     print(f"\nSTOPPED: {what} (exit code {rc}).")
     if not reconnect(args):
         print("The camera's state could not be read again.")
-        print("Do NOT power-cycle until `open_gate.py status` runs and says it is safe.")
+        print("Do NOT power-cycle until this command runs and says it is safe:")
+        print("  sudo $(which python3) scripts/open_gate.py status")
         return 3
     st = read_state()
     print_state(st)
@@ -345,12 +377,43 @@ def stop_for_power_cycle(command):
 
 # --- install ----------------------------------------------------------------
 
+def nothing_to_install(st, args):
+    """True if install would only show OPEN GATE ALREADY INSTALLED."""
+    return (st["access"] == "ready" and st["modes"] == "moved"
+            and st["modes_pending"] != "yes"
+            and st["gui"] == "g6" and st["gui_running"] == "g6"
+            and (args.without_playback or st["playback"] == "installed")
+            and (args.without_af or st["af"] == "installed"))
+
+
+def desqueeze_allows_install(st, args):
+    """Before the first step. On: refuse. Not read: ask once; a yes is given
+    to the steps (DESQUEEZE_CONFIRMED_OPTION), which still refuse a value
+    they read as on."""
+    state, _, detail = st["desqueeze"]
+    if state == "off":
+        return True
+    print()
+    if state == "on":
+        mod_common.print_desqueeze_refusal(detail)
+        return False
+    print(f"Display desqueeze: not read - {detail}.")
+    if mod_common.ask_yes(mod_common.DESQUEEZE_QUESTION):
+        args.desqueeze_confirmed = True
+        return True
+    print("ERROR: display desqueeze was not confirmed off. Nothing was changed.")
+    print(f"  Turn off display desqueeze, wait {mod_common.DESQUEEZE_WAIT_S} seconds, "
+          "then run the command again.")
+    return False
+
+
 def install(args):
     st = read_state()
     print_state(st)
     if not st["build_ok"]:
         print("\nERROR: this firmware build is not the one open gate was made for.")
-        print("Nothing was changed.")
+        print("The script changed no file. SELinux stays permissive until the camera")
+        print("is powered off.")
         return 1
     if st["head"] == "8k" or st["head_link"] == "8k":
         # Also when the service log disagrees with the link: a link that names
@@ -368,6 +431,11 @@ def install(args):
             print("live picture, run again with --assume-6k-head.")
             return 1
         print("\nNOTE: the head could not be confirmed; continuing because of --assume-6k-head.")
+
+    # Display desqueeze, before the first step (each step checks it again).
+    # Not when nothing is left to install.
+    if not nothing_to_install(st, args) and not desqueeze_allows_install(st, args):
+        return 1
 
     # 1. System access.
     if st["access"] == "verity-active":
@@ -391,7 +459,8 @@ def install(args):
         problems.append("the sensor conf does not have the layout cst_open_gate.py knows")
     if st["gui"] in ("other", "unknown"):
         problems.append("the GUI binary is neither stock nor the g6 set. Run "
-                        "`open_gate.py restore` first (it returns any known set to "
+                        "`sudo $(which python3) scripts/open_gate.py restore` first "
+                        "(it returns any known set to "
                         "stock), with the camera in Full Frame or Super 35")
     if not args.without_playback and st["playback"] == "unknown":
         problems.append("a playback file is neither stock nor this fix's version")
@@ -422,7 +491,8 @@ def install(args):
     if st["cf_config"] != "on" and st["cf_library"] != "on":
         print("\nNOTE: the CFexpress unlock is not installed. Open gate will be selectable,")
         print("but ProRes RAW then records only to a DJI PROSSD (untested with open gate).")
-        print("To record to CFexpress, run apply_config_mod.py as well, before or after.")
+        print("To record to CFexpress, also run (before or after):")
+        print("  sudo $(which python3) scripts/apply_config_mod.py")
 
     # 3 to 5.
     plan = []
@@ -486,6 +556,41 @@ def install(args):
 
 # --- restore ----------------------------------------------------------------
 
+# The sensor conf when cst_open_gate.py does not know its layout (modes
+# "unknown"): a conf edited outside these scripts. No step moves the modes in
+# such a conf (cst_open_gate.py --restore leaves it alone), so open gate cannot
+# be called removed. The autofocus restore still sets back its own two lines
+# in it, if they are installed (restore_open_gate_af.restore_conf).
+CONF_UNKNOWN = [
+    f"The sensor conf ({cst.IMX410_CONF_PATH}) is not in a layout that",
+    "cst_open_gate.py knows. The restore does not move the sensor modes in it",
+    "(in that file, it sets back at most the two autofocus lines). The",
+    "open-gate modes can still be in the mode list that the camera loads.",
+]
+
+
+def conf_left_alone(changed):
+    """End of a restore that found the sensor conf in an unknown layout, with
+    the autofocus, playback and GUI files stock (the caller checked them).
+    Exit code 1: open gate is not known to be removed."""
+    print("\n" + "=" * 64)
+    print("OPEN GATE NOT FULLY REMOVED - THE SENSOR MODES WERE LEFT AS THEY ARE")
+    print("=" * 64)
+    print("The autofocus, playback and GUI files are DJI files.")
+    for line in CONF_UNKNOWN:
+        print(line)
+    if changed:
+        # Each restore step restarts the program that loads its files (the
+        # camera service, or the touchscreen program), and nothing moved the
+        # modes, which the camera loads at power-on.
+        print("This run needs no power cycle: each restore step restarted the program")
+        print("that loads its files, and the run did not move the sensor modes.")
+    else:
+        print("This run changed no file.")
+    print("No script here moves the sensor modes in a conf in that layout.")
+    return 1
+
+
 def restore(args):
     st = read_state()
     print_state(st)
@@ -501,10 +606,14 @@ def restore(args):
 
     if not plan:
         adb_shell(f"rm -f {MARKER}")
-        print("\nNothing to restore: no open-gate component is installed.")
         if st["modes"] == "unknown":
-            print("Note: the sensor conf is not in a layout cst_open_gate.py knows; it was left alone.")
+            return conf_left_alone(changed=False)
+        print("\nNothing to restore: no open-gate component is installed.")
         return 0
+    if st["modes"] == "unknown":
+        print("\nNOTE:")
+        for line in CONF_UNKNOWN:
+            print(f"  {line}")
     if st["access"] != "ready":
         print("\nERROR: /system cannot be made writable on this boot "
               f"({prepare_camera.STATE_TEXT[st['access']]}).")
@@ -530,11 +639,13 @@ def restore(args):
     st = read_state()
     print_state(st)
     stock = (st["af"] == "stock" and st["playback"] == "stock" and st["gui"] == "stock"
-             and st["modes"] != "moved")
+             and st["modes"] in ("stock", "unknown"))
     if not stock:
         print("\nERROR: the restores ended without error, but not everything is stock.")
         return 3 if must_not_power_cycle(st) else 1
     adb_shell(f"rm -f {MARKER}")
+    if st["modes"] == "unknown":
+        return conf_left_alone(changed=True)
     print("\n" + "=" * 64)
     print("OPEN GATE REMOVED - POWER-CYCLE THE CAMERA NOW")
     print("=" * 64)
@@ -562,6 +673,7 @@ def main():
     mod_common.add_session_arguments(parser)
     args = parser.parse_args()
     mod_common.VERBOSE = args.verbose
+    args.desqueeze_confirmed = False
     del _signals_seen[:]
 
     if args.command == "install" and not args.experimental:
@@ -574,6 +686,7 @@ def main():
         parser.error("--without-playback and --without-af apply only to install")
     if args.command != "install" and args.assume_6k_head:
         parser.error("--assume-6k-head applies only to install")
+    mod_common.require_root()            # the children inherit root
 
     log_path = mod_common.setup_logging(__file__)
     mod_common.safe_output()
@@ -596,7 +709,8 @@ if __name__ == "__main__":
     try:
         rc = main()
     except KeyboardInterrupt:
-        print("\nAborted between steps. Run `open_gate.py status` to see the state.")
+        print("\nAborted between steps. To see the state, run:")
+        print("  sudo $(which python3) scripts/open_gate.py status")
         rc = 130
     except Exception as e:
         print(f"\nUnexpected error: {e}")

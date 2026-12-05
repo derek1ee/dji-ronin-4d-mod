@@ -521,7 +521,9 @@ def add_session_arguments(parser):
 
 
 def start_session(args):
-    """RCAM preparation, network and ADB, then the VOFF check. Returns bool."""
+    """RCAM preparation, network and ADB, then the VOFF check. Returns bool.
+    Root only (mod_common.require_root)."""
+    mod_common.require_root()
     print("\n[0] Environment...")
     log_environment()
     if not mod_common.check_dependencies():
@@ -658,7 +660,8 @@ def install_and_check(targets, states):
             finalize_system()
         except BaseException:
             print("  Rollback could not run. Do NOT power-cycle. Reconnect and run")
-            print("  this script again, or scripts/restore_open_gate_playback.py.")
+            print("  this script again, or:")
+            print("    sudo $(which python3) scripts/restore_open_gate_playback.py")
         if not stock:
             return 3                     # rollback incomplete: say so in the exit code
         raise
@@ -682,6 +685,7 @@ def main():
                         help="Required: this fix has been verified on one camera "
                              "only")
     add_session_arguments(parser)
+    mod_common.add_desqueeze_argument(parser)
     args = parser.parse_args()
     mod_common.VERBOSE = args.verbose
 
@@ -691,11 +695,12 @@ def main():
         print("It replaces the 6K sensor head's IQ file, which live view and")
         print("recording also use. Read the notes at the top of this script, then")
         print("pass --experimental to install it.")
-        print("\nTo return to stock: scripts/restore_open_gate_playback.py")
+        print("\nTo return to stock: sudo $(which python3) scripts/restore_open_gate_playback.py")
         return 2
     delta = load_iq_delta()
     if delta is None:
         return 2
+    mod_common.require_root()            # also with --manual
 
     log_path = setup_logging(__file__)
     print("DJI Ronin 4D — Open-gate RAW playback fix (EXPERIMENTAL)")
@@ -711,14 +716,16 @@ def main():
         return 1
     if not mod_common.check_head_for_apply():
         return 1
+    if not mod_common.check_desqueeze_for_apply(args.desqueeze_off_confirmed):
+        return 1
 
     print("\n[6] Reading the files to change (read-only)...")
     targets = make_targets()
     states = read_targets(targets, delta)
     if states is None:
         print("ERROR: Nothing was changed.")
-        print("  If an earlier version of this fix is installed, run")
-        print("  scripts/restore_open_gate_playback.py first.")
+        print("  If the camera has an earlier version of this fix, first run:")
+        print("    sudo $(which python3) scripts/restore_open_gate_playback.py")
         return 1
     if not free_space_ok():
         print("ERROR: Nothing was changed.")
